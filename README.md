@@ -6,7 +6,7 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 * License: Apache-2.0, public
 * Status: pre-release (`v0.1.0-rc3` is the latest tag), single maintainer
-* Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.36.0
+* Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.37.0
   and GHC 9.14.1 only (Lean 4.29.1 until 2026-11-20; the benchmark numbers below were measured there). CI runs the test suite on both, with a 52-program subset of the garden.
 * Honest one-line summary: up to 9x faster than Lean's C backend on numeric, `Int`, `Float`, record and
   fused-list code; with the recommended settings, between level and 3x slower on lists, tuples,
@@ -70,12 +70,12 @@ work for it (in-place arrays at scale). Both halves are measured below.
 
 | Tool | Version tested | Notes |
 |---|---|---|
-| elan + Lean | 4.36.0 (pinned in `lean-toolchain`) | The compiler API it uses (LCNF) changes between versions |
+| elan + Lean | 4.37.0 (pinned in `lean-toolchain`) | The compiler API it uses (LCNF) changes between versions |
 | GHC | 9.14.1 | Needs `base`, `text`, `bytestring`, `array` (all ship with GHC) |
 | Cabal | any recent | Only for the optional [Core plugin spike](plugin/README.md) |
 | Python 3 | 3.9+ | Only to regenerate part of the runtime (`tools/gen_runtime.py`) |
 
-`#zempic` checks the Lean version and refuses anything but 4.36.x with a clear message
+`#zempic` checks the Lean version and refuses anything but 4.37.x with a clear message
 (`set_option zempic.allowOtherLean true` tries anyway, at your own risk), and rejects an unknown mode
 instead of silently using `auto`.
 
@@ -502,7 +502,7 @@ Read this section before relying on the output.
 | **Auto mode may run a call twice** | If the fast `Word` run overflows, the same pure call is re-run exactly. Invisible semantically; costs time on programs that overflow late. |
 | **`panic!` is silent** | Returns the type's default value without printing Lean's message to stderr. |
 | **Not thread safe** | Arrays and strings use mutable buffers behind `unsafeDupablePerformIO`. Do not use one value from several Haskell threads at once. |
-| **Lean 4.36.x internals** | The backend reads LCNF and relies on compiler details (the `_redArg` suffix on specialized functions, private names such as `List.takeTR.go`, the pass names `specialize` and `eagerLambdaLifting`). Other Lean versions may break it, which is why `#zempic` refuses them unless told otherwise. |
+| **Lean 4.37.x internals** | The backend reads LCNF and relies on compiler details (the `_redArg` suffix on specialized functions, private names such as `List.takeTR.go`, the pass names `specialize` and `eagerLambdaLifting`). Other Lean versions may break it, which is why `#zempic` refuses them unless told otherwise. |
 | **Platform** | Tested on macOS arm64 and Linux x86_64 (CI). Windows is untested. `USize` is assumed to be 64 bits. |
 | **No `IO`** | A program's `main` cannot be compiled. You compile pure functions and call them from Haskell. |
 
@@ -534,7 +534,7 @@ box, so an unused thunk is not forced.
 ## Benchmarks
 
 Apple M3, Lean 4.29.1 (C backend, as built by `lake`), GHC 9.14.1 `-O2`. These numbers were measured before the
-move to Lean 4.36.0 and have not been re-measured on it; the test suite, not the timings, was rerun. The tables below use
+moves to Lean 4.36.0 and 4.37.0 and have not been re-measured since; the test suite, not the timings, was rerun. The tables below use
 `-A128m` (a larger allocation area for the garbage collector) and no fusion; the chart also shows the
 recommended settings (fusion on, `-A256m -O1g`). Best of 3 wall-clock runs. Numbers are rounded; the full logs, with heap figures, the failed first attempts and how to
 reproduce each, are in [`BENCH.md`](BENCH.md). Every row prints the same value as Lean.
@@ -657,7 +657,7 @@ An honest checklist, because "production" depends on what you need.
 | | |
 |---|---|
 | Pre-release | `v0.1.0-rc3` is tagged (`rc2` and `rc1` before it); there is no final `v0.1.0`, no package on Hackage or Reservoir, and the interface may change |
-| One Lean, one GHC | Lean 4.36.x and GHC 9.14.1 only. Windows is untested |
+| One Lean, one GHC | Lean 4.37.x and GHC 9.14.1 only. Windows is untested |
 | Pure functions only | no `IO`, so you compile functions and call them from Haskell; a Lean `main` cannot be compiled |
 | Missing | `IO`, `FloatArray`, `Float.toString`; any `@[extern]` constant that is not in the primitive table is reported, never dropped |
 | In-place arrays are tested, not proved | the ownership analysis is the one component whose correctness rests on testing rather than on construction ([`SOUNDNESS.md`](SOUNDNESS.md)); `set_option zempic.own false` removes the risk at a speed cost |
@@ -887,7 +887,7 @@ Every Lean module is kept at: no `sorry`, every definition documented, no line o
 | `Stack overflow detected` from the **Lean** binary | Lean's own `List.sum` / `List.zip` overflow around 1e6 elements. The Haskell side is fine. |
 | `panic! (the 'impossible' happened) ... StgToCmm.Env: variable not found co...` | A GHC 9.14.1 bug in the Float Inwards pass on cast-heavy code (found with `-dcore-lint`). Generated modules carry `-fno-float-in`, which avoids it; if you compile your own variant, pass the flag. |
 | `Could not find module 'Zempic.Plugin'` | The plugin must be loaded from a Cabal package database; see `plugin/README.md`. |
-| `leanzempic supports Lean 4.36.x, but this is Lean ...` | Use the pinned Lean (see `lean-toolchain`), or `set_option zempic.allowOtherLean true` to try anyway. |
+| `leanzempic supports Lean 4.37.x, but this is Lean ...` | Use the pinned Lean (see `lean-toolchain`), or `set_option zempic.allowOtherLean true` to try anyway. |
 | `unknown mode` | The mode is one of `auto`, `word`, `exact`, `core`. |
 
 ## Things that did not work

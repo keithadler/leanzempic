@@ -5,6 +5,9 @@ everything is pre-release (`0.1.0`).
 
 ## Unreleased
 
+* Lean 4.37.0 (was 4.36.0). `#zempic` now accepts 4.37.x. Nothing else changed: the library built unchanged and the
+  whole garden passes (224 of 224, Linux and macOS, with fusion on).
+
 * Lean 4.36.0 (was 4.29.1). `#zempic` now accepts 4.36.x and refuses other versions unless
   `zempic.allowOtherLean` is set. The library built unchanged; on the full suite three things in the newer Lean failed
   in the garden (215 of 223 OK) and are fixed:
