@@ -1,0 +1,737 @@
+
+==================== Tidy Core ====================
+
+Result size of Tidy Core
+  = {terms: 1,184, types: 711, coercions: 12, joins: 11/17}
+
+lvl = "Negative exponent"#
+
+lvl1 = unpackCString# lvl
+
+lvl2 = errorWithoutStackTrace lvl1
+
+intEDiv1 = IS 1#
+
+thunkMk
+  = \ _ f ->
+      case unsafeEqualityProof of { UnsafeRefl co ->
+      (ZThunk
+         (case unsafeEqualityProof of { UnsafeRefl co1 ->
+          (f `cast` <Co:3> :: ...) erased
+          }))
+      `cast` <Co:3> :: ...
+      }
+
+thunkPure
+  = \ _ a ->
+      case unsafeEqualityProof of { UnsafeRefl co ->
+      (ZThunk a) `cast` <Co:3> :: ...
+      }
+
+thunkGet
+  = \ _ t ->
+      case unsafeEqualityProof of { UnsafeRefl co ->
+      case t `cast` <Co:3> :: ... of { ZThunk v -> v }
+      }
+
+$trModule4 = "main"#
+
+$trModule3 = TrNameS $trModule4
+
+$trModule2 = "Zempic.Prims"#
+
+$trModule1 = TrNameS $trModule2
+
+$trModule = Module $trModule3 $trModule1
+
+$tcZThunk2 = "ZThunk"#
+
+$tcZThunk1 = TrNameS $tcZThunk2
+
+$tcZThunk
+  = TyCon
+      11601700526165359853#Word64
+      11329297825321748038#Word64
+      $trModule
+      $tcZThunk1
+      0#
+      krep$*
+
+intEq = integerEq
+
+intIsNeg
+  = \ v ->
+      case v of {
+        IS x ->
+          case <# x 0# of {
+            __DEFAULT -> False;
+            1# -> True
+          };
+        IP x -> False;
+        IN x -> True
+      }
+
+intLe = integerLe
+
+intLt = integerLt
+
+floatTanh = tanhDouble
+
+floatCosh = coshDouble
+
+floatSinh = sinhDouble
+
+floatAcos = acosDouble
+
+floatAsin = asinDouble
+
+floatAtan = atanDouble
+
+floatExp2 = \ ds1 -> case ds1 of { D# y -> D# (**## 2.0## y) }
+
+floatLog1
+  = case logDouble# 10.0## of v { __DEFAULT -> MkDoubleBox v }
+
+floatLog10
+  = \ y ->
+      case y of { D# x1 ->
+      case logDouble# x1 of ds { __DEFAULT ->
+      case floatLog1 of { MkDoubleBox v1 ->
+      case /## ds v1 of ds2 { __DEFAULT -> D# ds2 }
+      }
+      }
+      }
+
+floatLog3
+  = case logDouble# 2.0## of v { __DEFAULT -> MkDoubleBox v }
+
+floatLog2
+  = \ y ->
+      case y of { D# x1 ->
+      case logDouble# x1 of ds { __DEFAULT ->
+      case floatLog3 of { MkDoubleBox v1 ->
+      case /## ds v1 of ds2 { __DEFAULT -> D# ds2 }
+      }
+      }
+      }
+
+floatLog = logDouble
+
+floatExp = expDouble
+
+floatTan = tanDouble
+
+floatCos = cosDouble
+
+floatSin = sinDouble
+
+floatSqrt = sqrtDouble
+
+floatPow = powerDouble
+
+floatEq = eqDouble
+
+floatAbs = fabsDouble
+
+floatNeg = negateDouble
+
+floatMul = timesDouble
+
+floatSub = minusDouble
+
+floatAdd = plusDouble
+
+floatLe = $fOrdDouble_$c<=
+
+floatLt = $fOrdDouble_$c<
+
+floatIsFinite
+  = \ x ->
+      case x of { D# ds1 ->
+      case {__ffi_static_ccall_unsafe ghc-internal:isDoubleNaN :: Double#
+                                                       -> State# RealWorld
+                                                       -> (# State# RealWorld, Int# #)}
+             ds1 realWorld#
+      of
+      { (# _, ds3 #) ->
+      case ds3 of {
+        __DEFAULT -> False;
+        0# ->
+          case {__ffi_static_ccall_unsafe ghc-internal:isDoubleInfinite :: Double#
+                                                            -> State# RealWorld
+                                                            -> (# State# RealWorld, Int# #)}
+                 ds1 realWorld#
+          of
+          { (# _, ds5 #) ->
+          case ds5 of {
+            __DEFAULT -> False;
+            0# -> True
+          }
+          }
+      }
+      }
+      }
+
+floatIsInf = $fRealFloatDouble_$cisInfinite
+
+floatIsNaN = $fRealFloatDouble_$cisNaN
+
+floatAtan2 = $fRealFloatDouble_$catan2
+
+intNeg = integerNegate
+
+intEMod
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT ->
+                    case integerRem ds2 x1 of x3 {
+                      IS x4 ->
+                        case <# x4 0# of {
+                          __DEFAULT -> x3;
+                          1# -> integerAdd x3 (integerAbs x1)
+                        };
+                      IP x4 -> x3;
+                      IN x4 -> integerAdd x3 (integerAbs x1)
+                    };
+                  0# -> case divZeroError of {}
+                };
+              IP x2 ->
+                case integerRem ds2 x1 of x3 {
+                  IS x4 ->
+                    case <# x4 0# of {
+                      __DEFAULT -> x3;
+                      1# -> integerAdd x3 (integerAbs x1)
+                    };
+                  IP x4 -> x3;
+                  IN x4 -> integerAdd x3 (integerAbs x1)
+                };
+              IN x2 ->
+                case integerRem ds2 x1 of x3 {
+                  IS x4 ->
+                    case <# x4 0# of {
+                      __DEFAULT -> x3;
+                      1# -> integerAdd x3 (integerAbs x1)
+                    };
+                  IP x4 -> x3;
+                  IN x4 -> integerAdd x3 (integerAbs x1)
+                }
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> x
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+floatToUnsigned1 = IS 0#
+
+intEDiv
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            join {
+              $j2 q r
+                = join {
+                    $j3
+                      = case y of {
+                          IS x1 ->
+                            case ># x1 0# of {
+                              __DEFAULT -> integerAdd q intEDiv1;
+                              1# -> integerSub q intEDiv1
+                            };
+                          IP x1 -> integerSub q intEDiv1;
+                          IN x1 -> integerAdd q intEDiv1
+                        } } in
+                  case r of {
+                    IS x2 ->
+                      case <# x2 0# of {
+                        __DEFAULT -> q;
+                        1# -> jump $j3
+                      };
+                    IP x2 -> q;
+                    IN x2 -> jump $j3
+                  } } in
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT ->
+                    case integerQuotRem# ds2 x1 of { (# ipv, ipv1 #) ->
+                    jump $j2 ipv ipv1
+                    };
+                  0# -> case divZeroError of {}
+                };
+              IP x2 ->
+                case integerQuotRem# ds2 x1 of { (# ipv, ipv1 #) ->
+                jump $j2 ipv ipv1
+                };
+              IN x2 ->
+                case integerQuotRem# ds2 x1 of { (# ipv, ipv1 #) ->
+                jump $j2 ipv ipv1
+                }
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> floatToUnsigned1
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+intMul = integerMul
+
+intSub = integerSub
+
+intAdd = integerAdd
+
+$wfloatToUnsigned
+  = \ mx ww ->
+      case {__ffi_static_ccall_unsafe ghc-internal:isDoubleNaN :: Double#
+                                                       -> State# RealWorld
+                                                       -> (# State# RealWorld, Int# #)}
+             ww realWorld#
+      of
+      { (# _, ds3 #) ->
+      case ds3 of {
+        __DEFAULT -> floatToUnsigned1;
+        0# ->
+          case <=## ww 0.0## of {
+            __DEFAULT ->
+              case integerToDouble# mx of ds { __DEFAULT ->
+              case >=## ww ds of {
+                __DEFAULT ->
+                  case decodeDouble_Int64# ww of { (# ipv, ipv1 #) ->
+                  case <# ipv1 0# of {
+                    __DEFAULT ->
+                      case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                      integerShiftL# (IS ww1) (int2Word# ipv1)
+                      };
+                    1# ->
+                      let { s = negateInt# ipv1 } in
+                      case ># s 52# of {
+                        __DEFAULT ->
+                          case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                          case <# ww1 0# of {
+                            __DEFAULT -> IS (uncheckedIShiftRA# ww1 s);
+                            1# ->
+                              case integerToInt# (integerNegate (IS ww1)) of n { __DEFAULT ->
+                              IS (negateInt# (uncheckedIShiftRA# n s))
+                              }
+                          }
+                          };
+                        1# -> floatToUnsigned1
+                      }
+                  }
+                  };
+                1# -> mx
+              }
+              };
+            1# -> floatToUnsigned1
+          }
+      }
+      }
+
+floatToUnsigned
+  = \ mx x -> case x of { D# ww -> $wfloatToUnsigned mx ww }
+
+floatRound1 = MkDoubleBox (negateDouble# 0.0##)
+
+$wfloatRound
+  = \ ww ->
+      case {__ffi_static_ccall_unsafe ghc-internal:isDoubleNaN :: Double#
+                                                       -> State# RealWorld
+                                                       -> (# State# RealWorld, Int# #)}
+             ww realWorld#
+      of
+      { (# _, ds3 #) ->
+      case ds3 of {
+        __DEFAULT -> ww;
+        0# ->
+          case {__ffi_static_ccall_unsafe ghc-internal:isDoubleInfinite :: Double#
+                                                            -> State# RealWorld
+                                                            -> (# State# RealWorld, Int# #)}
+                 ww realWorld#
+          of
+          { (# _, ds5 #) ->
+          case ds5 of {
+            __DEFAULT -> ww;
+            0# ->
+              case >=## ww 0.0## of {
+                __DEFAULT ->
+                  case decodeDouble_Int64# (+## (negateDouble# ww) 0.5##) of
+                  { (# ipv, ipv1 #) ->
+                  case <# ipv1 0# of {
+                    __DEFAULT ->
+                      case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                      case integerToDouble# (integerShiftL# (IS ww1) (int2Word# ipv1))
+                      of ds
+                      { __DEFAULT ->
+                      negateDouble# ds
+                      }
+                      };
+                    1# ->
+                      let { s = negateInt# ipv1 } in
+                      case ># s 52# of {
+                        __DEFAULT ->
+                          negateDouble#
+                            (int2Double# (uncheckedIShiftRA# (int64ToInt# ipv) s));
+                        1# ->
+                          case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                          case <# ww1 0# of {
+                            __DEFAULT -> case floatRound1 of { MkDoubleBox v1 -> v1 };
+                            1# -> 1.0##
+                          }
+                          }
+                      }
+                  }
+                  };
+                1# ->
+                  case decodeDouble_Int64# (+## ww 0.5##) of { (# ipv, ipv1 #) ->
+                  case <# ipv1 0# of {
+                    __DEFAULT ->
+                      case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                      integerToDouble# (integerShiftL# (IS ww1) (int2Word# ipv1))
+                      };
+                    1# ->
+                      let { s = negateInt# ipv1 } in
+                      case ># s 52# of {
+                        __DEFAULT -> int2Double# (uncheckedIShiftRA# (int64ToInt# ipv) s);
+                        1# ->
+                          case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                          case <# ww1 0# of {
+                            __DEFAULT -> 0.0##;
+                            1# -> -1.0##
+                          }
+                          }
+                      }
+                  }
+                  }
+              }
+          }
+          }
+      }
+      }
+
+floatRound
+  = \ x ->
+      case x of { D# ww ->
+      case $wfloatRound ww of ww1 { __DEFAULT -> D# ww1 }
+      }
+
+$wfloatCeil
+  = \ ww ->
+      case {__ffi_static_ccall_unsafe ghc-internal:isDoubleNaN :: Double#
+                                                       -> State# RealWorld
+                                                       -> (# State# RealWorld, Int# #)}
+             ww realWorld#
+      of
+      { (# _, ds3 #) ->
+      case ds3 of {
+        __DEFAULT -> ww;
+        0# ->
+          case {__ffi_static_ccall_unsafe ghc-internal:isDoubleInfinite :: Double#
+                                                            -> State# RealWorld
+                                                            -> (# State# RealWorld, Int# #)}
+                 ww realWorld#
+          of
+          { (# _, ds5 #) ->
+          case ds5 of {
+            __DEFAULT -> ww;
+            0# ->
+              case decodeDouble_Int64# (negateDouble# ww) of { (# ipv, ipv1 #) ->
+              case <# ipv1 0# of {
+                __DEFAULT ->
+                  case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                  integerToDouble#
+                    (integerNegate (integerShiftL# (IS ww1) (int2Word# ipv1)))
+                  };
+                1# ->
+                  let { s = negateInt# ipv1 } in
+                  case ># s 52# of {
+                    __DEFAULT ->
+                      integerToDouble#
+                        (integerNegate (IS (uncheckedIShiftRA# (int64ToInt# ipv) s)));
+                    1# ->
+                      case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                      case <# ww1 0# of {
+                        __DEFAULT -> 0.0##;
+                        1# -> 1.0##
+                      }
+                      }
+                  }
+              }
+              }
+          }
+          }
+      }
+      }
+
+floatCeil
+  = \ x ->
+      case x of { D# ww ->
+      case $wfloatCeil ww of ww1 { __DEFAULT -> D# ww1 }
+      }
+
+$wfloatFloor
+  = \ ww ->
+      case {__ffi_static_ccall_unsafe ghc-internal:isDoubleNaN :: Double#
+                                                       -> State# RealWorld
+                                                       -> (# State# RealWorld, Int# #)}
+             ww realWorld#
+      of
+      { (# _, ds3 #) ->
+      case ds3 of {
+        __DEFAULT -> ww;
+        0# ->
+          case {__ffi_static_ccall_unsafe ghc-internal:isDoubleInfinite :: Double#
+                                                            -> State# RealWorld
+                                                            -> (# State# RealWorld, Int# #)}
+                 ww realWorld#
+          of
+          { (# _, ds5 #) ->
+          case ds5 of {
+            __DEFAULT -> ww;
+            0# ->
+              case decodeDouble_Int64# ww of { (# ipv, ipv1 #) ->
+              case <# ipv1 0# of {
+                __DEFAULT ->
+                  case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                  integerToDouble# (integerShiftL# (IS ww1) (int2Word# ipv1))
+                  };
+                1# ->
+                  let { s = negateInt# ipv1 } in
+                  case ># s 52# of {
+                    __DEFAULT -> int2Double# (uncheckedIShiftRA# (int64ToInt# ipv) s);
+                    1# ->
+                      case $wintegerFromInt64# ipv of ww1 { __DEFAULT ->
+                      case <# ww1 0# of {
+                        __DEFAULT -> 0.0##;
+                        1# -> -1.0##
+                      }
+                      }
+                  }
+              }
+              }
+          }
+          }
+      }
+      }
+
+floatFloor
+  = \ x ->
+      case x of { D# ww ->
+      case $wfloatFloor ww of ww1 { __DEFAULT -> D# ww1 }
+      }
+
+intFMod
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT -> integerMod ds2 x1;
+                  0# -> divZeroError
+                };
+              IP x2 -> integerMod ds2 x1;
+              IN x2 -> integerMod ds2 x1
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> x
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+intFDiv
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT -> integerDiv ds2 x1;
+                  0# -> divZeroError
+                };
+              IP x2 -> integerDiv ds2 x1;
+              IN x2 -> integerDiv ds2 x1
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> floatToUnsigned1
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+intTMod
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT -> integerRem ds2 x1;
+                  0# -> divZeroError
+                };
+              IP x2 -> integerRem ds2 x1;
+              IN x2 -> integerRem ds2 x1
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> x
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+intTDiv
+  = \ x y ->
+      join {
+        $j1
+          = case x of ds2 { __DEFAULT ->
+            case y of x1 {
+              IS x2 ->
+                case x2 of {
+                  __DEFAULT -> integerQuot ds2 x1;
+                  0# -> divZeroError
+                };
+              IP x2 -> integerQuot ds2 x1;
+              IN x2 -> integerQuot ds2 x1
+            }
+            } } in
+      case y of {
+        IS x2 ->
+          case x2 of {
+            __DEFAULT -> jump $j1;
+            0# -> floatToUnsigned1
+          };
+        IP x2 -> jump $j1;
+        IN x2 -> jump $j1
+      }
+
+lvl3 = IS 10#
+
+$j
+  = \ ww ww1 ->
+      case ww1 of wild { __DEFAULT ->
+      case ww of wild1 { __DEFAULT -> $wrationalToDouble wild1 wild }
+      }
+
+$wfloatOfSci
+  = \ m neg e ->
+      case neg of {
+        False ->
+          join {
+            $j1
+              = join {
+                  $j2 arg
+                    = case $w$sreduce (integerMul (integerMul m arg) intEDiv1) intEDiv1
+                      of
+                      { (# ww, ww1 #) ->
+                      case ww1 of wild2 { __DEFAULT ->
+                      case ww of wild3 { __DEFAULT -> $wrationalToDouble wild3 wild2 }
+                      }
+                      } } in
+                case e of {
+                  IS x ->
+                    case x of wild2 {
+                      __DEFAULT -> jump $j2 (^_$s$spowImpl2 wild2 lvl3);
+                      0# -> jump $j2 intEDiv1
+                    };
+                  IP x -> jump $j2 (^_$s$spowImpl1 x lvl3);
+                  IN x -> jump $j2 (^_$s$spowImpl x lvl3)
+                } } in
+          case e of {
+            IS x ->
+              case <# x 0# of {
+                __DEFAULT -> jump $j1;
+                1# -> case lvl2 of {}
+              };
+            IP x -> jump $j1;
+            IN x -> case lvl2 of {}
+          };
+        True ->
+          join {
+            $j1
+              = case e of {
+                  IS x ->
+                    case x of wild2 {
+                      __DEFAULT ->
+                        case $w$s% m (^_$s$spowImpl2 wild2 lvl3) of { (# ww, ww1 #) ->
+                        $j ww ww1
+                        };
+                      0# ->
+                        case $w$sreduce (integerMul m intEDiv1) intEDiv1 of
+                        { (# ww, ww1 #) ->
+                        $j ww ww1
+                        }
+                    };
+                  IP x ->
+                    case $w$s% m (^_$s$spowImpl1 x lvl3) of { (# ww, ww1 #) ->
+                    $j ww ww1
+                    };
+                  IN x ->
+                    case $w$s% m (^_$s$spowImpl x lvl3) of { (# ww, ww1 #) ->
+                    $j ww ww1
+                    }
+                } } in
+          case e of {
+            IS x ->
+              case <# x 0# of {
+                __DEFAULT -> jump $j1;
+                1# -> case lvl2 of {}
+              };
+            IP x -> jump $j1;
+            IN x -> case lvl2 of {}
+          }
+      }
+
+floatOfSci
+  = \ m neg e ->
+      case $wfloatOfSci m neg e of ww { __DEFAULT -> D# ww }
+
+floatDiv = divideDouble
+
+mixHash
+  = \ h k0 ->
+      case h of { W64# x# ->
+      case k0 of { W64# x#1 ->
+      W64#
+        (let { x#2 = timesWord64# x#1 14313749767032793493#Word64 } in
+         timesWord64#
+           (xor64#
+              x#
+              (xor64#
+                 (xor64# x#2 (uncheckedShiftRL64# x#2 47#))
+                 14313749767032793493#Word64))
+           14313749767032793493#Word64)
+      }
+      }
+
+

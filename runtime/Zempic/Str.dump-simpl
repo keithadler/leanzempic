@@ -1,0 +1,2072 @@
+
+==================== Tidy Core ====================
+
+Result size of Tidy Core
+  = {terms: 4,532, types: 3,549, coercions: 109, joins: 41/117}
+
+sBytes = \ ds -> case ds of { Str ds1 bx bx1 -> I# bx }
+
+sChars = \ ds -> case ds of { Str ds1 bx bx1 -> I# bx1 }
+
+sToText
+  = \ ds ->
+      case ds of { Str ds1 bx bx1 ->
+      case ds1 of { Buf fp bx2 ->
+      case fp of { ForeignPtr addr c ->
+      decodeUtf8With1
+        strictDecode invalidUtf8Msg (BS (plusAddr# addr 8#) c bx)
+      }
+      }
+      }
+
+$trModule4 = "main"#
+
+$trModule3 = TrNameS $trModule4
+
+$trModule2 = "Zempic.Str"#
+
+$trModule1 = TrNameS $trModule2
+
+$trModule = Module $trModule3 $trModule1
+
+$krep = KindRepTyConApp $tcWord8 []
+
+$krep1 = KindRepTyConApp $tcInt []
+
+$krep2 = : $krep []
+
+$krep3 = KindRepTyConApp $tcForeignPtr $krep2
+
+$tcBuf2 = "Buf"#
+
+$tcBuf1 = TrNameS $tcBuf2
+
+$tcBuf
+  = TyCon
+      15654669792507674156#Word64
+      17435959868012098320#Word64
+      $trModule
+      $tcBuf1
+      0#
+      krep$*
+
+$krep4 = KindRepTyConApp $tcBuf []
+
+$krep5 = KindRepFun $krep1 $krep4
+
+$tc'Buf1 = KindRepFun $krep3 $krep5
+
+$tc'Buf3 = "'Buf"#
+
+$tc'Buf2 = TrNameS $tc'Buf3
+
+$tc'Buf
+  = TyCon
+      2942430020491221373#Word64
+      12226305403952566525#Word64
+      $trModule
+      $tc'Buf2
+      0#
+      $tc'Buf1
+
+$tcStr2 = "Str"#
+
+$tcStr1 = TrNameS $tcStr2
+
+$tcStr
+  = TyCon
+      2739001901927653098#Word64
+      5159160515817097238#Word64
+      $trModule
+      $tcStr1
+      0#
+      krep$*
+
+$krep6 = KindRepTyConApp $tcStr []
+
+$krep7 = KindRepFun $krep1 $krep6
+
+$krep8 = KindRepFun $krep1 $krep7
+
+$tc'Str1 = KindRepFun $krep4 $krep8
+
+$tc'Str3 = "'Str"#
+
+$tc'Str2 = TrNameS $tc'Str3
+
+$tc'Str
+  = TyCon
+      1427559211984050835#Word64
+      11809230776425121016#Word64
+      $trModule
+      $tc'Str2
+      0#
+      $tc'Str1
+
+lvl = IS 10#
+
+Rec {
+$wcountDigits
+  = \ @a $dIntegral eta ->
+      let { $dReal = $p1Integral $dIntegral } in
+      let { $dNum = $p1Real $dReal } in
+      case < ($p2Real $dReal) eta (fromInteger $dNum lvl) of {
+        False ->
+          case $wcountDigits
+                 $dIntegral (quot $dIntegral eta (fromInteger $dNum lvl))
+          of ww
+          { __DEFAULT ->
+          +# 1# ww
+          };
+        True -> 1#
+      }
+end Rec }
+
+sByteAt
+  = \ ds i ->
+      case ds of { Str ds1 bx bx1 ->
+      case ds1 of { Buf fp bx2 ->
+      case fp of { ForeignPtr fo1 ds2 ->
+      runRW#
+        (\ s ->
+           case i of { I# y ->
+           case readWord8OffAddr# (plusAddr# fo1 (+# 8# y)) 0# s of
+           { (# ipv, ipv1 #) ->
+           case touch# ds2 ipv of { __DEFAULT -> lazy (W8# ipv1) }
+           }
+           })
+      }
+      }
+      }
+
+$wsHash
+  = \ ww ww1 ww2 ->
+      join {
+        $w$j ww3 ww4
+          = case -# ww2 ww4 of wild {
+              __DEFAULT ->
+                let { y = -# wild 1# } in
+                case ># 0# y of {
+                  __DEFAULT ->
+                    joinrec {
+                      $wgo x ww5
+                        = runRW#
+                            (\ s ->
+                               case readWord8OffAddr# (plusAddr# ww (+# 8# (+# ww4 x))) 0# s of
+                               { (# ipv, ipv1 #) ->
+                               case touch# ww1 ipv of { __DEFAULT ->
+                               case lazy (W8# ipv1) of { W8# x# ->
+                               let { i# = *# 8# x } in
+                               case >=# i# 0# of {
+                                 __DEFAULT -> case overflowError of {};
+                                 1# ->
+                                   case ==# x y of {
+                                     __DEFAULT ->
+                                       jump $wgo
+                                         (+# x 1#)
+                                         (xor64#
+                                            ww5
+                                            (and64#
+                                               (uncheckedShiftL64#
+                                                  (int64ToWord64#
+                                                     (intToInt64# (word2Int# (word8ToWord# x#))))
+                                                  i#)
+                                               (int64ToWord64#
+                                                  (intToInt64# (negateInt# (<# i# 64#))))));
+                                     1# ->
+                                       let {
+                                         x#1
+                                           = timesWord64#
+                                               (xor64#
+                                                  ww5
+                                                  (and64#
+                                                     (uncheckedShiftL64#
+                                                        (int64ToWord64#
+                                                           (intToInt64#
+                                                              (word2Int# (word8ToWord# x#))))
+                                                        i#)
+                                                     (int64ToWord64#
+                                                        (intToInt64# (negateInt# (<# i# 64#))))))
+                                               14313749767032793493#Word64 } in
+                                       let {
+                                         x#2
+                                           = timesWord64#
+                                               (xor64# x#1 (uncheckedShiftRL64# x#1 47#))
+                                               14313749767032793493#Word64 } in
+                                       xor64# x#2 (uncheckedShiftRL64# x#2 47#)
+                                   }
+                               }
+                               }
+                               }
+                               }); } in
+                    jump $wgo 0# ww3;
+                  1# ->
+                    let { x# = timesWord64# ww3 14313749767032793493#Word64 } in
+                    let {
+                      x#1
+                        = timesWord64#
+                            (xor64# x# (uncheckedShiftRL64# x# 47#))
+                            14313749767032793493#Word64 } in
+                    xor64# x#1 (uncheckedShiftRL64# x#1 47#)
+                };
+              0# ->
+                let {
+                  x#
+                    = timesWord64#
+                        (xor64# ww3 (uncheckedShiftRL64# ww3 47#))
+                        14313749767032793493#Word64 } in
+                xor64# x# (uncheckedShiftRL64# x# 47#)
+            } } in
+      joinrec {
+        $wblocks ww3 ww4
+          = case <=# (+# ww4 8#) ww2 of {
+              __DEFAULT -> jump $w$j ww3 ww4;
+              1# ->
+                let {
+                  lvl10
+                    = runRW#
+                        (\ s ->
+                           case readWord8OffAddr# (plusAddr# ww (+# 15# ww4)) 0# s of
+                           { (# ipv, ipv1 #) ->
+                           case touch# ww1 ipv of { __DEFAULT ->
+                           case lazy (W8# ipv1) of { W8# x# ->
+                           MkWord64Box
+                             (int64ToWord64# (intToInt64# (word2Int# (word8ToWord# x#))))
+                           }
+                           }
+                           }) } in
+                letrec {
+                  $wgo
+                    = \ x ->
+                        case x of wild {
+                          __DEFAULT ->
+                            case $wgo (+# wild 1#) of ww5 { __DEFAULT ->
+                            runRW#
+                              (\ s ->
+                                 case readWord8OffAddr# (plusAddr# ww (+# 8# (+# ww4 wild))) 0# s of
+                                 { (# ipv, ipv1 #) ->
+                                 case touch# ww1 ipv of { __DEFAULT ->
+                                 case lazy (W8# ipv1) of { W8# x# ->
+                                 plusWord64#
+                                   (timesWord64# ww5 256#Word64)
+                                   (int64ToWord64# (intToInt64# (word2Int# (word8ToWord# x#))))
+                                 }
+                                 }
+                                 })
+                            };
+                          7# -> case lvl10 of { MkWord64Box v1 -> v1 }
+                        }; } in
+                case $wgo 0# of ww5 { __DEFAULT ->
+                let { x# = timesWord64# ww5 14313749767032793493#Word64 } in
+                jump $wblocks
+                  (timesWord64#
+                     (xor64#
+                        ww3
+                        (timesWord64#
+                           (xor64# x# (uncheckedShiftRL64# x# 47#))
+                           14313749767032793493#Word64))
+                     14313749767032793493#Word64)
+                  (+# ww4 8#)
+                }
+            }; } in
+      jump $wblocks
+        (xor64#
+           11#Word64
+           (timesWord64#
+              (int64ToWord64# (intToInt64# ww2)) 14313749767032793493#Word64))
+        0#
+
+sHash
+  = \ s ->
+      case s of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case $wsHash ww5 ww6 ww1 of ww7 { __DEFAULT -> W64# ww7 }
+      }
+      }
+      }
+
+sPrev1 = I# 0#
+
+$wsPrev
+  = \ ww ww1 ww2 ww3 ->
+      case <=# ww3 0# of {
+        __DEFAULT ->
+          join {
+            $j x
+              = joinrec {
+                  $sgo sc
+                    = case <=# sc 0# of {
+                        __DEFAULT ->
+                          runRW#
+                            (\ s ->
+                               case readWord8OffAddr# (plusAddr# ww (+# 8# sc)) 0# s of
+                               { (# ipv, ipv1 #) ->
+                               case touch# ww1 ipv of { __DEFAULT ->
+                               case lazy (W8# ipv1) of { W8# x# ->
+                               case and# 192## (word8ToWord# x#) of {
+                                 __DEFAULT -> I# sc;
+                                 128## -> jump $sgo (-# sc 1#)
+                               }
+                               }
+                               }
+                               });
+                        1# -> sPrev1
+                      }; } in
+                jump $sgo (-# x 1#) } in
+          case <=# ww3 ww2 of {
+            __DEFAULT -> jump $j ww2;
+            1# -> jump $j ww3
+          };
+        1# -> sPrev1
+      }
+
+sPrev
+  = \ s i ->
+      case s of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case i of { I# ww7 -> $wsPrev ww5 ww6 ww1 ww7 }
+      }
+      }
+      }
+
+$wsFromIntegral
+  = \ @a $dIntegral n0 eta ->
+      case $wcountDigits $dIntegral n0 of ww { __DEFAULT ->
+      join {
+        $j ww1 ww2 ww3 ww4 ww5
+          = let {
+              lvl10 = fromInteger ($p1Real ($p1Integral $dIntegral)) lvl } in
+            join {
+              $j1 ipv
+                = case writeIntOffAddr# ww2 0# ww ipv of s2 { __DEFAULT ->
+                  case touch# (MallocPtr ww3 ww4) s2 of s' { __DEFAULT ->
+                  (# s', ww2, ww3, ww4, ww5, ww, ww #)
+                  }
+                  } } in
+            joinrec {
+              $wgo ww6 n eta1
+                = case <# ww6 0# of {
+                    __DEFAULT ->
+                      let { ds = quotRem $dIntegral n lvl10 } in
+                      case wordToWord8#
+                             (integerToWord#
+                                (toInteger $dIntegral (case ds of { (q, r) -> r })))
+                      of ds1
+                      { __DEFAULT ->
+                      case writeWord8OffAddr#
+                             (plusAddr# ww2 (+# 8# ww6)) 0# (plusWord8# ds1 48#Word8) eta1
+                      of s2
+                      { __DEFAULT ->
+                      jump $wgo (-# ww6 1#) (case ds of { (q, r) -> q }) s2
+                      }
+                      };
+                    1# -> jump $j1 eta1
+                  }; } in
+            jump $wgo (-# ww 1#) n0 ww1 } in
+      case <=# 16# ww of {
+        __DEFAULT ->
+          case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+          case newPinnedByteArray# 24# ipv of { (# ipv2, ipv3 #) ->
+          let { fo1 = mutableByteArrayContents# ipv3 } in
+          case writeIntOffAddr# fo1 0# 0# ipv2 of s2 { __DEFAULT ->
+          case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+          jump $j s' fo1 ipv3 ipv1 16#
+          }
+          }
+          }
+          };
+        1# ->
+          let { x = +# ww 8# } in
+          case <# x 0# of {
+            __DEFAULT ->
+              case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+              case newPinnedByteArray# x ipv of { (# ipv2, ipv3 #) ->
+              let { fo1 = mutableByteArrayContents# ipv3 } in
+              case writeIntOffAddr# fo1 0# 0# ipv2 of s2 { __DEFAULT ->
+              case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+              jump $j s' fo1 ipv3 ipv1 ww
+              }
+              }
+              }
+              };
+            1# -> case mallocForeignPtrBytes2 of {}
+          }
+      }
+      }
+
+sFromIntegral1
+  = \ @a $dIntegral n0 eta ->
+      case $wsFromIntegral $dIntegral n0 eta of
+      { (# ww, ww1, ww2, ww3, ww4, ww5, ww6 #) ->
+      (# ww,
+         Str (Buf (ForeignPtr ww1 (MallocPtr ww2 ww3)) ww4) ww5 ww6 #)
+      }
+
+sFromIntegral = sFromIntegral1 `cast` <Co:12> :: ...
+
+$wsFromText
+  = \ ww ww1 ww2 eta ->
+      join {
+        $j ww3 ww4 ww5
+          = join {
+              $j1 ww6 ww7 ww8 ww9 ww10
+                = case keepAlive#
+                         ww4
+                         ww6
+                         (\ s ->
+                            (# copyAddrToAddrNonOverlapping# ww3 (plusAddr# ww7 8#) ww5 s,
+                               () #))
+                  of
+                  { (# ipv, _ #) ->
+                  case writeIntOffAddr# ww7 0# ww5 ipv of s2 { __DEFAULT ->
+                  let { fp = MallocPtr ww8 ww9 } in
+                  case touch# fp s2 of s' { __DEFAULT ->
+                  (# s',
+                     join {
+                       $j2 x1
+                         = Str (Buf (ForeignPtr ww7 fp) ww10) ww5 (negateInt# x1) } in
+                     case ww2 of wild1 {
+                       __DEFAULT ->
+                         case {__ffi_static_ccall_unsafe text-2.1.3-0e7c:_hs_text_measure_off :: ByteArray#
+                                                                   -> Word64#
+                                                                   -> Word64#
+                                                                   -> Word64#
+                                                                   -> State# RealWorld
+                                                                   -> (# State# RealWorld,
+                                                                         Int64# #)}
+                                ww
+                                (int64ToWord64# (intToInt64# ww1))
+                                (int64ToWord64# (intToInt64# wild1))
+                                9223372036854775807#Word64
+                                realWorld#
+                         of
+                         { (# _, ds11 #) ->
+                         jump $j2 (int64ToInt# ds11)
+                         };
+                       0# -> jump $j2 0#
+                     } #)
+                  }
+                  }
+                  } } in
+            case <=# 16# ww5 of {
+              __DEFAULT ->
+                case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+                case newPinnedByteArray# 24# ipv of { (# ipv2, ipv3 #) ->
+                let { fo1 = mutableByteArrayContents# ipv3 } in
+                case writeIntOffAddr# fo1 0# 0# ipv2 of s2 { __DEFAULT ->
+                case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+                jump $j1 s' fo1 ipv3 ipv1 16#
+                }
+                }
+                }
+                };
+              1# ->
+                let { x = +# ww5 8# } in
+                case <# x 0# of {
+                  __DEFAULT ->
+                    case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+                    case newPinnedByteArray# x ipv of { (# ipv2, ipv3 #) ->
+                    let { fo1 = mutableByteArrayContents# ipv3 } in
+                    case writeIntOffAddr# fo1 0# 0# ipv2 of s2 { __DEFAULT ->
+                    case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+                    jump $j1 s' fo1 ipv3 ipv1 ww5
+                    }
+                    }
+                    }
+                    };
+                  1# -> case mallocForeignPtrBytes2 of {}
+                }
+            } } in
+      case ww2 of wild {
+        __DEFAULT ->
+          runRW#
+            (\ s ->
+               case newPinnedByteArray# wild s of { (# ipv, ipv1 #) ->
+               case copyByteArray# ww ww1 ipv1 0# wild ipv of { __DEFAULT ->
+               case lazy
+                      (case unsafeEqualityProof of { UnsafeRefl v2 ->
+                       BS
+                         (byteArrayContents# (ipv1 `cast` <Co:2> :: ...))
+                         (PlainPtr ipv1)
+                         wild
+                       })
+               of
+               { BS ww3 ww4 ww5 ->
+               jump $j ww3 ww4 ww5
+               }
+               }
+               });
+        0# -> jump $j __NULL FinalPtr 0#
+      }
+
+sFromText1
+  = \ t eta ->
+      case t of { Text ww ww1 ww2 -> $wsFromText ww ww1 ww2 eta }
+
+sFromText = sFromText1 `cast` <Co:6> :: ...
+
+$wsPushByte
+  = \ ww ww1 ww2 b eta ->
+      case ww of wild { Buf ipv ipv1 ->
+      case ipv of { ForeignPtr fo1 ds ->
+      case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+      case touch# ds ipv2 of s' { __DEFAULT ->
+      join {
+        $j
+          = let { x1 = +# ww1 1# } in
+            let { y1 = *# 2# ww1 } in
+            join {
+              $j1 ww3
+                = join {
+                    $j2 ww4 ww5 ww6 ww7 ww8
+                      = case copyAddrToAddrNonOverlapping#
+                               (plusAddr# fo1 8#) (plusAddr# ww5 8#) ww1 ww4
+                        of wild2
+                        { __DEFAULT ->
+                        case b of { W8# x ->
+                        case writeWord8OffAddr# (plusAddr# ww5 (+# 8# ww1)) 0# x wild2
+                        of s2
+                        { __DEFAULT ->
+                        case writeIntOffAddr# ww5 0# x1 s2 of s1 { __DEFAULT ->
+                        let { fp' = MallocPtr ww6 ww7 } in
+                        case touch# fp' s1 of s'1 { __DEFAULT ->
+                        case touch# ds s'1 of s'2 { __DEFAULT ->
+                        (# s'2, Str (Buf (ForeignPtr ww5 fp') ww8) x1 ww2 #)
+                        }
+                        }
+                        }
+                        }
+                        }
+                        } } in
+                  case <=# 16# ww3 of {
+                    __DEFAULT ->
+                      case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                      case newPinnedByteArray# 24# ipv4 of { (# ipv6, ipv7 #) ->
+                      let { fo2 = mutableByteArrayContents# ipv7 } in
+                      case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                      case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                      jump $j2 s'1 fo2 ipv7 ipv5 16#
+                      }
+                      }
+                      }
+                      };
+                    1# ->
+                      let { x = +# ww3 8# } in
+                      case <# x 0# of {
+                        __DEFAULT ->
+                          case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                          case newPinnedByteArray# x ipv4 of { (# ipv6, ipv7 #) ->
+                          let { fo2 = mutableByteArrayContents# ipv7 } in
+                          case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                          case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                          jump $j2 s'1 fo2 ipv7 ipv5 ww3
+                          }
+                          }
+                          }
+                          };
+                        1# -> case mallocForeignPtrBytes2 of {}
+                      }
+                  } } in
+            case <=# x1 y1 of {
+              __DEFAULT -> jump $j1 x1;
+              1# -> jump $j1 y1
+            } } in
+      case ==# ipv3 ww1 of {
+        __DEFAULT -> jump $j;
+        1# ->
+          case <=# (+# ww1 1#) ipv1 of {
+            __DEFAULT -> jump $j;
+            1# ->
+              case b of { W8# x ->
+              case writeWord8OffAddr# (plusAddr# fo1 (+# 8# ww1)) 0# x s' of s2
+              { __DEFAULT ->
+              case writeIntOffAddr# fo1 0# (+# ww1 1#) s2 of s1 { __DEFAULT ->
+              case touch# ds s1 of s'1 { __DEFAULT ->
+              (# s'1, Str wild (+# ww1 1#) ww2 #)
+              }
+              }
+              }
+              }
+          }
+      }
+      }
+      }
+      }
+      }
+
+sPushByte1
+  = \ s b eta ->
+      case s of { Str ww ww1 ww2 -> $wsPushByte ww ww1 ww2 b eta }
+
+sPushByte = sPushByte1 `cast` <Co:9> :: ...
+
+$wsAppend
+  = \ a ww ww1 ww2 ww3 eta ->
+      case ww2 of wild {
+        __DEFAULT ->
+          case a of { Str buf bx bx1 ->
+          case buf of wild2 { Buf fp bx2 ->
+          case fp of { ForeignPtr fo1 ds ->
+          case readIntOffAddr# fo1 0# eta of { (# ipv, ipv1 #) ->
+          case touch# ds ipv of s' { __DEFAULT ->
+          join {
+            $j
+              = let { x1 = +# bx wild } in
+                let { y1 = *# 2# bx } in
+                join {
+                  $j1 ww4
+                    = join {
+                        $j2 ww5 ww6 ww7 ww8 ww9
+                          = case copyAddrToAddrNonOverlapping#
+                                   (plusAddr# fo1 8#) (plusAddr# ww6 8#) bx ww5
+                            of wild4
+                            { __DEFAULT ->
+                            case copyAddrToAddrNonOverlapping#
+                                   (plusAddr# ww 8#) (plusAddr# ww6 (+# 8# bx)) wild wild4
+                            of wild5
+                            { __DEFAULT ->
+                            case touch# ww1 wild5 of s'1 { __DEFAULT ->
+                            case writeIntOffAddr# ww6 0# x1 s'1 of s2 { __DEFAULT ->
+                            let { fp' = MallocPtr ww7 ww8 } in
+                            case touch# fp' s2 of s'2 { __DEFAULT ->
+                            case touch# ds s'2 of s'3 { __DEFAULT ->
+                            (# s'3, Str (Buf (ForeignPtr ww6 fp') ww9) x1 (+# bx1 ww3) #)
+                            }
+                            }
+                            }
+                            }
+                            }
+                            } } in
+                      case <=# 16# ww4 of {
+                        __DEFAULT ->
+                          case newMutVar# NoFinalizers s' of { (# ipv2, ipv3 #) ->
+                          case newPinnedByteArray# 24# ipv2 of { (# ipv4, ipv5 #) ->
+                          let { fo2 = mutableByteArrayContents# ipv5 } in
+                          case writeIntOffAddr# fo2 0# 0# ipv4 of s2 { __DEFAULT ->
+                          case touch# (MallocPtr ipv5 ipv3) s2 of s'1 { __DEFAULT ->
+                          jump $j2 s'1 fo2 ipv5 ipv3 16#
+                          }
+                          }
+                          }
+                          };
+                        1# ->
+                          let { x = +# ww4 8# } in
+                          case <# x 0# of {
+                            __DEFAULT ->
+                              case newMutVar# NoFinalizers s' of { (# ipv2, ipv3 #) ->
+                              case newPinnedByteArray# x ipv2 of { (# ipv4, ipv5 #) ->
+                              let { fo2 = mutableByteArrayContents# ipv5 } in
+                              case writeIntOffAddr# fo2 0# 0# ipv4 of s2 { __DEFAULT ->
+                              case touch# (MallocPtr ipv5 ipv3) s2 of s'1 { __DEFAULT ->
+                              jump $j2 s'1 fo2 ipv5 ipv3 ww4
+                              }
+                              }
+                              }
+                              };
+                            1# -> case mallocForeignPtrBytes2 of {}
+                          }
+                      } } in
+                case <=# x1 y1 of {
+                  __DEFAULT -> jump $j1 x1;
+                  1# -> jump $j1 y1
+                } } in
+          case ==# ipv1 bx of {
+            __DEFAULT -> jump $j;
+            1# ->
+              case <=# (+# bx wild) bx2 of {
+                __DEFAULT -> jump $j;
+                1# ->
+                  case copyAddrToAddrNonOverlapping#
+                         (plusAddr# ww 8#) (plusAddr# fo1 (+# 8# bx)) wild s'
+                  of wild4
+                  { __DEFAULT ->
+                  case touch# ww1 wild4 of s'1 { __DEFAULT ->
+                  case writeIntOffAddr# fo1 0# (+# bx wild) s'1 of s2 { __DEFAULT ->
+                  case touch# ds s2 of s'2 { __DEFAULT ->
+                  (# s'2, Str wild2 (+# bx wild) (+# bx1 ww3) #)
+                  }
+                  }
+                  }
+                  }
+              }
+          }
+          }
+          }
+          }
+          }
+          };
+        0# -> (# eta, a #)
+      }
+
+sAppend1
+  = \ a ds eta ->
+      case ds of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      $wsAppend a ww5 ww6 ww1 ww2 eta
+      }
+      }
+      }
+
+sAppend = sAppend1 `cast` <Co:9> :: ...
+
+$wcmp
+  = \ ww ww1 ww2 ww3 ww4 ww5 ->
+      runRW#
+        (\ s ->
+           join {
+             $j i
+               = case {__ffi_static_ccall_unsafe main:memcmp :: Addr#
+                                          -> Addr#
+                                          -> Word64#
+                                          -> State# RealWorld
+                                          -> (# State# RealWorld, Int32# #)}
+                        (plusAddr# ww 8#)
+                        (plusAddr# ww3 8#)
+                        (int64ToWord64# (intToInt64# i))
+                        s
+                 of
+                 { (# ds, ds1 #) ->
+                 case touch# ww4 ds of s' { __DEFAULT ->
+                 case touch# ww1 s' of { __DEFAULT ->
+                 lazy
+                   (case int32ToInt# ds1 of {
+                      __DEFAULT ->
+                        case leInt32# ds1 0#Int32 of {
+                          __DEFAULT -> GT;
+                          1# -> LT
+                        };
+                      0# -> compareInt# ww2 ww5
+                    })
+                 }
+                 }
+                 } } in
+           case <=# ww2 ww5 of {
+             __DEFAULT -> jump $j ww5;
+             1# -> jump $j ww2
+           })
+
+cmp
+  = \ ds ds1 ->
+      case ds of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case ds1 of { Str ww7 ww8 ww9 ->
+      case ww7 of { Buf ww10 ww11 ->
+      case ww10 of { ForeignPtr ww12 ww13 ->
+      $wcmp ww5 ww6 ww1 ww12 ww13 ww8
+      }
+      }
+      }
+      }
+      }
+      }
+
+sEq
+  = \ a b ->
+      case a of { Str ds bx bx1 ->
+      case ds of { Buf ww ww1 ->
+      case ww of { ForeignPtr ww2 ww3 ->
+      case b of { Str ds1 bx2 bx3 ->
+      case ds1 of { Buf ww4 ww5 ->
+      case ww4 of { ForeignPtr ww6 ww7 ->
+      case ==# bx bx2 of {
+        __DEFAULT -> False;
+        1# ->
+          case $wcmp ww2 ww3 bx ww6 ww7 bx2 of {
+            __DEFAULT -> False;
+            EQ -> True
+          }
+      }
+      }
+      }
+      }
+      }
+      }
+      }
+
+sLt
+  = \ a b ->
+      case a of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case b of { Str ww7 ww8 ww9 ->
+      case ww7 of { Buf ww10 ww11 ->
+      case ww10 of { ForeignPtr ww12 ww13 ->
+      case $wcmp ww5 ww6 ww1 ww12 ww13 ww8 of {
+        __DEFAULT -> False;
+        LT -> True
+      }
+      }
+      }
+      }
+      }
+      }
+      }
+
+sLe
+  = \ a b ->
+      case a of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case b of { Str ww7 ww8 ww9 ->
+      case ww7 of { Buf ww10 ww11 ->
+      case ww10 of { ForeignPtr ww12 ww13 ->
+      case $wcmp ww5 ww6 ww1 ww12 ww13 ww8 of {
+        __DEFAULT -> True;
+        GT -> False
+      }
+      }
+      }
+      }
+      }
+      }
+      }
+
+$wsSetByte
+  = \ s ww b eta ->
+      case s of wild { Str ds bx bx1 ->
+      case ds of { Buf fp bx2 ->
+      case fp of { ForeignPtr fo1 ds1 ->
+      join { $j = (# eta, wild #) } in
+      case <# ww 0# of {
+        __DEFAULT ->
+          case >=# ww bx of {
+            __DEFAULT ->
+              join {
+                $j1 ww1 ww2 ww3 ww4 ww5
+                  = case copyAddrToAddrNonOverlapping#
+                           (plusAddr# fo1 8#) (plusAddr# ww2 8#) bx ww1
+                    of wild3
+                    { __DEFAULT ->
+                    case b of { W8# x ->
+                    case writeWord8OffAddr# (plusAddr# ww2 (+# 8# ww)) 0# x wild3 of s2
+                    { __DEFAULT ->
+                    case writeIntOffAddr# ww2 0# bx s2 of s1 { __DEFAULT ->
+                    let { fp' = MallocPtr ww3 ww4 } in
+                    case touch# fp' s1 of s' { __DEFAULT ->
+                    case touch# ds1 s' of s'1 { __DEFAULT ->
+                    (# s'1, Str (Buf (ForeignPtr ww2 fp') ww5) bx bx1 #)
+                    }
+                    }
+                    }
+                    }
+                    }
+                    } } in
+              case <=# 16# bx of {
+                __DEFAULT ->
+                  case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+                  case newPinnedByteArray# 24# ipv of { (# ipv2, ipv3 #) ->
+                  let { fo2 = mutableByteArrayContents# ipv3 } in
+                  case writeIntOffAddr# fo2 0# 0# ipv2 of s2 { __DEFAULT ->
+                  case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+                  jump $j1 s' fo2 ipv3 ipv1 16#
+                  }
+                  }
+                  }
+                  };
+                1# ->
+                  let { x = +# bx 8# } in
+                  case <# x 0# of {
+                    __DEFAULT ->
+                      case newMutVar# NoFinalizers eta of { (# ipv, ipv1 #) ->
+                      case newPinnedByteArray# x ipv of { (# ipv2, ipv3 #) ->
+                      let { fo2 = mutableByteArrayContents# ipv3 } in
+                      case writeIntOffAddr# fo2 0# 0# ipv2 of s2 { __DEFAULT ->
+                      case touch# (MallocPtr ipv3 ipv1) s2 of s' { __DEFAULT ->
+                      jump $j1 s' fo2 ipv3 ipv1 bx
+                      }
+                      }
+                      }
+                      };
+                    1# -> case mallocForeignPtrBytes2 of {}
+                  }
+              };
+            1# -> jump $j
+          };
+        1# -> jump $j
+      }
+      }
+      }
+      }
+
+sSetByte1
+  = \ s i b eta -> case i of { I# ww -> $wsSetByte s ww b eta }
+
+sSetByte = sSetByte1 `cast` <Co:12> :: ...
+
+$wsMemEq
+  = \ a b i j ww ->
+      let { y = -# ww 1# } in
+      case ># 0# y of {
+        __DEFAULT ->
+          case a of { Str ds bx bx1 ->
+          case ds of { Buf fp bx2 ->
+          case fp of { ForeignPtr fo1 ds1 ->
+          runRW#
+            (\ s ->
+               case i of { I# x ->
+               case readWord8OffAddr# (plusAddr# fo1 (+# 8# x)) 0# s of
+               { (# ipv, ipv1 #) ->
+               case touch# ds1 ipv of { __DEFAULT ->
+               case b of { Str ds3 bx3 bx4 ->
+               case ds3 of { Buf fp1 bx5 ->
+               case fp1 of { ForeignPtr fo2 ds4 ->
+               runRW#
+                 (\ s1 ->
+                    case j of { I# x1 ->
+                    case readWord8OffAddr# (plusAddr# fo2 (+# 8# x1)) 0# s1 of
+                    { (# ipv2, ipv3 #) ->
+                    case touch# ds4 ipv2 of { __DEFAULT ->
+                    case lazy (W8# ipv1) of { W8# x2 ->
+                    case lazy (W8# ipv3) of { W8# y1 ->
+                    case eqWord# (word8ToWord# x2) (word8ToWord# y1) of {
+                      __DEFAULT -> False `cast` <Co:2> :: ...;
+                      1# ->
+                        case y of wild10 {
+                          __DEFAULT ->
+                            joinrec {
+                              go x3
+                                = runRW#
+                                    (\ s2 ->
+                                       case readWord8OffAddr#
+                                              (plusAddr# fo1 (+# 8# (+# x x3))) 0# s2
+                                       of
+                                       { (# ipv4, ipv5 #) ->
+                                       case touch# ds1 ipv4 of { __DEFAULT ->
+                                       runRW#
+                                         (\ s3 ->
+                                            case readWord8OffAddr#
+                                                   (plusAddr# fo2 (+# 8# (+# x1 x3))) 0# s3
+                                            of
+                                            { (# ipv6, ipv7 #) ->
+                                            case touch# ds4 ipv6 of { __DEFAULT ->
+                                            case lazy (W8# ipv5) of { W8# x4 ->
+                                            case lazy (W8# ipv7) of { W8# y2 ->
+                                            case eqWord# (word8ToWord# x4) (word8ToWord# y2) of {
+                                              __DEFAULT -> False `cast` <Co:2> :: ...;
+                                              1# ->
+                                                case ==# x3 wild10 of {
+                                                  __DEFAULT -> jump go (+# x3 1#);
+                                                  1# -> True `cast` <Co:2> :: ...
+                                                }
+                                            }
+                                            }
+                                            }
+                                            }
+                                            })
+                                       }
+                                       }); } in
+                            jump go 1#;
+                          0# -> True `cast` <Co:2> :: ...
+                        }
+                    }
+                    }
+                    }
+                    }
+                    }
+                    })
+               }
+               }
+               }
+               }
+               }
+               })
+          }
+          }
+          };
+        1# -> True `cast` <Co:2> :: ...
+      }
+
+sMemEq1
+  = \ a b i j len -> case len of { I# ww -> $wsMemEq a b i j ww }
+
+sMemEq = sMemEq1 `cast` <Co:16> :: ...
+
+$wpushSlow
+  = \ ww ww1 ww2 ww3 eta ->
+      case ltWord32# ww3 128#Word32 of {
+        __DEFAULT ->
+          case ltWord32# ww3 2048#Word32 of {
+            __DEFAULT ->
+              case ltWord32# ww3 65536#Word32 of {
+                __DEFAULT ->
+                  case ww of wild { Buf ipv ipv1 ->
+                  case ipv of { ForeignPtr fo1 ds ->
+                  case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+                  case touch# ds ipv2 of s' { __DEFAULT ->
+                  join {
+                    $j
+                      = let { x1 = +# ww1 4# } in
+                        let { y1 = *# 2# ww1 } in
+                        join {
+                          $j1 ww4
+                            = join {
+                                $j2 ww5 ww6 ww7 ww8 ww9
+                                  = case copyAddrToAddrNonOverlapping#
+                                           (plusAddr# fo1 8#) (plusAddr# ww6 8#) ww1 ww5
+                                    of wild2
+                                    { __DEFAULT ->
+                                    let { addr = plusAddr# ww6 (+# 8# ww1) } in
+                                    case writeWord8OffAddr#
+                                           addr
+                                           0#
+                                           (wordToWord8#
+                                              (or#
+                                                 240##
+                                                 (and#
+                                                    (uncheckedShiftRL# (word32ToWord# ww3) 18#)
+                                                    4294967295##)))
+                                           wild2
+                                    of s2
+                                    { __DEFAULT ->
+                                    case writeWord8OffAddr#
+                                           (plusAddr# addr 1#)
+                                           0#
+                                           (wordToWord8#
+                                              (or#
+                                                 128##
+                                                 (and#
+                                                    63##
+                                                    (uncheckedShiftRL# (word32ToWord# ww3) 12#))))
+                                           s2
+                                    of s1
+                                    { __DEFAULT ->
+                                    case writeWord8OffAddr#
+                                           (plusAddr# addr 2#)
+                                           0#
+                                           (wordToWord8#
+                                              (or#
+                                                 128##
+                                                 (and#
+                                                    63##
+                                                    (uncheckedShiftRL# (word32ToWord# ww3) 6#))))
+                                           s1
+                                    of s3
+                                    { __DEFAULT ->
+                                    case writeWord8OffAddr#
+                                           (plusAddr# addr 3#)
+                                           0#
+                                           (wordToWord8#
+                                              (or# 128## (and# 63## (word32ToWord# ww3))))
+                                           s3
+                                    of s4
+                                    { __DEFAULT ->
+                                    case writeIntOffAddr# ww6 0# x1 s4 of s5 { __DEFAULT ->
+                                    let { fp' = MallocPtr ww7 ww8 } in
+                                    case touch# fp' s5 of s'1 { __DEFAULT ->
+                                    case touch# ds s'1 of s'2 { __DEFAULT ->
+                                    (# s'2, Str (Buf (ForeignPtr ww6 fp') ww9) x1 (+# ww2 1#) #)
+                                    }
+                                    }
+                                    }
+                                    }
+                                    }
+                                    }
+                                    }
+                                    } } in
+                              case <=# 16# ww4 of {
+                                __DEFAULT ->
+                                  case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                                  case newPinnedByteArray# 24# ipv4 of { (# ipv6, ipv7 #) ->
+                                  let { fo2 = mutableByteArrayContents# ipv7 } in
+                                  case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                                  case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                                  jump $j2 s'1 fo2 ipv7 ipv5 16#
+                                  }
+                                  }
+                                  }
+                                  };
+                                1# ->
+                                  let { x = +# ww4 8# } in
+                                  case <# x 0# of {
+                                    __DEFAULT ->
+                                      case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                                      case newPinnedByteArray# x ipv4 of { (# ipv6, ipv7 #) ->
+                                      let { fo2 = mutableByteArrayContents# ipv7 } in
+                                      case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                                      case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                                      jump $j2 s'1 fo2 ipv7 ipv5 ww4
+                                      }
+                                      }
+                                      }
+                                      };
+                                    1# -> case mallocForeignPtrBytes2 of {}
+                                  }
+                              } } in
+                        case <=# x1 y1 of {
+                          __DEFAULT -> jump $j1 x1;
+                          1# -> jump $j1 y1
+                        } } in
+                  case ==# ipv3 ww1 of {
+                    __DEFAULT -> jump $j;
+                    1# ->
+                      case <=# (+# ww1 4#) ipv1 of {
+                        __DEFAULT -> jump $j;
+                        1# ->
+                          let { addr = plusAddr# fo1 (+# 8# ww1) } in
+                          case writeWord8OffAddr#
+                                 addr
+                                 0#
+                                 (wordToWord8#
+                                    (or#
+                                       240##
+                                       (and#
+                                          (uncheckedShiftRL# (word32ToWord# ww3) 18#)
+                                          4294967295##)))
+                                 s'
+                          of s2
+                          { __DEFAULT ->
+                          case writeWord8OffAddr#
+                                 (plusAddr# addr 1#)
+                                 0#
+                                 (wordToWord8#
+                                    (or#
+                                       128##
+                                       (and# 63## (uncheckedShiftRL# (word32ToWord# ww3) 12#))))
+                                 s2
+                          of s1
+                          { __DEFAULT ->
+                          case writeWord8OffAddr#
+                                 (plusAddr# addr 2#)
+                                 0#
+                                 (wordToWord8#
+                                    (or#
+                                       128##
+                                       (and# 63## (uncheckedShiftRL# (word32ToWord# ww3) 6#))))
+                                 s1
+                          of s3
+                          { __DEFAULT ->
+                          case writeWord8OffAddr#
+                                 (plusAddr# addr 3#)
+                                 0#
+                                 (wordToWord8# (or# 128## (and# 63## (word32ToWord# ww3))))
+                                 s3
+                          of s4
+                          { __DEFAULT ->
+                          case writeIntOffAddr# fo1 0# (+# ww1 4#) s4 of s5 { __DEFAULT ->
+                          case touch# ds s5 of s'1 { __DEFAULT ->
+                          (# s'1, Str wild (+# ww1 4#) (+# ww2 1#) #)
+                          }
+                          }
+                          }
+                          }
+                          }
+                          }
+                      }
+                  }
+                  }
+                  }
+                  }
+                  };
+                1# ->
+                  case ww of wild { Buf ipv ipv1 ->
+                  case ipv of { ForeignPtr fo1 ds ->
+                  case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+                  case touch# ds ipv2 of s' { __DEFAULT ->
+                  join {
+                    $j
+                      = let { x1 = +# ww1 3# } in
+                        let { y1 = *# 2# ww1 } in
+                        join {
+                          $j1 ww4
+                            = join {
+                                $j2 ww5 ww6 ww7 ww8 ww9
+                                  = case copyAddrToAddrNonOverlapping#
+                                           (plusAddr# fo1 8#) (plusAddr# ww6 8#) ww1 ww5
+                                    of wild2
+                                    { __DEFAULT ->
+                                    let { addr = plusAddr# ww6 (+# 8# ww1) } in
+                                    case writeWord8OffAddr#
+                                           addr
+                                           0#
+                                           (wordToWord8#
+                                              (or#
+                                                 224##
+                                                 (and#
+                                                    (uncheckedShiftRL# (word32ToWord# ww3) 12#)
+                                                    4294967295##)))
+                                           wild2
+                                    of s2
+                                    { __DEFAULT ->
+                                    case writeWord8OffAddr#
+                                           (plusAddr# addr 1#)
+                                           0#
+                                           (wordToWord8#
+                                              (or#
+                                                 128##
+                                                 (and#
+                                                    63##
+                                                    (uncheckedShiftRL# (word32ToWord# ww3) 6#))))
+                                           s2
+                                    of s1
+                                    { __DEFAULT ->
+                                    case writeWord8OffAddr#
+                                           (plusAddr# addr 2#)
+                                           0#
+                                           (wordToWord8#
+                                              (or# 128## (and# 63## (word32ToWord# ww3))))
+                                           s1
+                                    of s3
+                                    { __DEFAULT ->
+                                    case writeIntOffAddr# ww6 0# x1 s3 of s4 { __DEFAULT ->
+                                    let { fp' = MallocPtr ww7 ww8 } in
+                                    case touch# fp' s4 of s'1 { __DEFAULT ->
+                                    case touch# ds s'1 of s'2 { __DEFAULT ->
+                                    (# s'2, Str (Buf (ForeignPtr ww6 fp') ww9) x1 (+# ww2 1#) #)
+                                    }
+                                    }
+                                    }
+                                    }
+                                    }
+                                    }
+                                    } } in
+                              case <=# 16# ww4 of {
+                                __DEFAULT ->
+                                  case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                                  case newPinnedByteArray# 24# ipv4 of { (# ipv6, ipv7 #) ->
+                                  let { fo2 = mutableByteArrayContents# ipv7 } in
+                                  case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                                  case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                                  jump $j2 s'1 fo2 ipv7 ipv5 16#
+                                  }
+                                  }
+                                  }
+                                  };
+                                1# ->
+                                  let { x = +# ww4 8# } in
+                                  case <# x 0# of {
+                                    __DEFAULT ->
+                                      case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                                      case newPinnedByteArray# x ipv4 of { (# ipv6, ipv7 #) ->
+                                      let { fo2 = mutableByteArrayContents# ipv7 } in
+                                      case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                                      case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                                      jump $j2 s'1 fo2 ipv7 ipv5 ww4
+                                      }
+                                      }
+                                      }
+                                      };
+                                    1# -> case mallocForeignPtrBytes2 of {}
+                                  }
+                              } } in
+                        case <=# x1 y1 of {
+                          __DEFAULT -> jump $j1 x1;
+                          1# -> jump $j1 y1
+                        } } in
+                  case ==# ipv3 ww1 of {
+                    __DEFAULT -> jump $j;
+                    1# ->
+                      case <=# (+# ww1 3#) ipv1 of {
+                        __DEFAULT -> jump $j;
+                        1# ->
+                          let { addr = plusAddr# fo1 (+# 8# ww1) } in
+                          case writeWord8OffAddr#
+                                 addr
+                                 0#
+                                 (wordToWord8#
+                                    (or#
+                                       224##
+                                       (and#
+                                          (uncheckedShiftRL# (word32ToWord# ww3) 12#)
+                                          4294967295##)))
+                                 s'
+                          of s2
+                          { __DEFAULT ->
+                          case writeWord8OffAddr#
+                                 (plusAddr# addr 1#)
+                                 0#
+                                 (wordToWord8#
+                                    (or#
+                                       128##
+                                       (and# 63## (uncheckedShiftRL# (word32ToWord# ww3) 6#))))
+                                 s2
+                          of s1
+                          { __DEFAULT ->
+                          case writeWord8OffAddr#
+                                 (plusAddr# addr 2#)
+                                 0#
+                                 (wordToWord8# (or# 128## (and# 63## (word32ToWord# ww3))))
+                                 s1
+                          of s3
+                          { __DEFAULT ->
+                          case writeIntOffAddr# fo1 0# (+# ww1 3#) s3 of s4 { __DEFAULT ->
+                          case touch# ds s4 of s'1 { __DEFAULT ->
+                          (# s'1, Str wild (+# ww1 3#) (+# ww2 1#) #)
+                          }
+                          }
+                          }
+                          }
+                          }
+                      }
+                  }
+                  }
+                  }
+                  }
+                  }
+              };
+            1# ->
+              case ww of wild { Buf ipv ipv1 ->
+              case ipv of { ForeignPtr fo1 ds ->
+              case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+              case touch# ds ipv2 of s' { __DEFAULT ->
+              join {
+                $j
+                  = let { x1 = +# ww1 2# } in
+                    let { y1 = *# 2# ww1 } in
+                    join {
+                      $j1 ww4
+                        = join {
+                            $j2 ww5 ww6 ww7 ww8 ww9
+                              = case copyAddrToAddrNonOverlapping#
+                                       (plusAddr# fo1 8#) (plusAddr# ww6 8#) ww1 ww5
+                                of wild2
+                                { __DEFAULT ->
+                                let { addr = plusAddr# ww6 (+# 8# ww1) } in
+                                case writeWord8OffAddr#
+                                       addr
+                                       0#
+                                       (wordToWord8#
+                                          (or#
+                                             192##
+                                             (and#
+                                                (uncheckedShiftRL# (word32ToWord# ww3) 6#)
+                                                4294967295##)))
+                                       wild2
+                                of s2
+                                { __DEFAULT ->
+                                case writeWord8OffAddr#
+                                       (plusAddr# addr 1#)
+                                       0#
+                                       (wordToWord8# (or# 128## (and# 63## (word32ToWord# ww3))))
+                                       s2
+                                of s1
+                                { __DEFAULT ->
+                                case writeIntOffAddr# ww6 0# x1 s1 of s3 { __DEFAULT ->
+                                let { fp' = MallocPtr ww7 ww8 } in
+                                case touch# fp' s3 of s'1 { __DEFAULT ->
+                                case touch# ds s'1 of s'2 { __DEFAULT ->
+                                (# s'2, Str (Buf (ForeignPtr ww6 fp') ww9) x1 (+# ww2 1#) #)
+                                }
+                                }
+                                }
+                                }
+                                }
+                                } } in
+                          case <=# 16# ww4 of {
+                            __DEFAULT ->
+                              case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                              case newPinnedByteArray# 24# ipv4 of { (# ipv6, ipv7 #) ->
+                              let { fo2 = mutableByteArrayContents# ipv7 } in
+                              case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                              case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                              jump $j2 s'1 fo2 ipv7 ipv5 16#
+                              }
+                              }
+                              }
+                              };
+                            1# ->
+                              let { x = +# ww4 8# } in
+                              case <# x 0# of {
+                                __DEFAULT ->
+                                  case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                                  case newPinnedByteArray# x ipv4 of { (# ipv6, ipv7 #) ->
+                                  let { fo2 = mutableByteArrayContents# ipv7 } in
+                                  case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                                  case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                                  jump $j2 s'1 fo2 ipv7 ipv5 ww4
+                                  }
+                                  }
+                                  }
+                                  };
+                                1# -> case mallocForeignPtrBytes2 of {}
+                              }
+                          } } in
+                    case <=# x1 y1 of {
+                      __DEFAULT -> jump $j1 x1;
+                      1# -> jump $j1 y1
+                    } } in
+              case ==# ipv3 ww1 of {
+                __DEFAULT -> jump $j;
+                1# ->
+                  case <=# (+# ww1 2#) ipv1 of {
+                    __DEFAULT -> jump $j;
+                    1# ->
+                      let { addr = plusAddr# fo1 (+# 8# ww1) } in
+                      case writeWord8OffAddr#
+                             addr
+                             0#
+                             (wordToWord8#
+                                (or#
+                                   192##
+                                   (and# (uncheckedShiftRL# (word32ToWord# ww3) 6#) 4294967295##)))
+                             s'
+                      of s2
+                      { __DEFAULT ->
+                      case writeWord8OffAddr#
+                             (plusAddr# addr 1#)
+                             0#
+                             (wordToWord8# (or# 128## (and# 63## (word32ToWord# ww3))))
+                             s2
+                      of s1
+                      { __DEFAULT ->
+                      case writeIntOffAddr# fo1 0# (+# ww1 2#) s1 of s3 { __DEFAULT ->
+                      case touch# ds s3 of s'1 { __DEFAULT ->
+                      (# s'1, Str wild (+# ww1 2#) (+# ww2 1#) #)
+                      }
+                      }
+                      }
+                      }
+                  }
+              }
+              }
+              }
+              }
+              }
+          };
+        1# ->
+          case ww of wild { Buf ipv ipv1 ->
+          case ipv of { ForeignPtr fo1 ds ->
+          case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+          case touch# ds ipv2 of s' { __DEFAULT ->
+          join {
+            $j
+              = let { x1 = +# ww1 1# } in
+                let { y1 = *# 2# ww1 } in
+                join {
+                  $j1 ww4
+                    = join {
+                        $j2 ww5 ww6 ww7 ww8 ww9
+                          = case copyAddrToAddrNonOverlapping#
+                                   (plusAddr# fo1 8#) (plusAddr# ww6 8#) ww1 ww5
+                            of wild2
+                            { __DEFAULT ->
+                            case writeWord8OffAddr#
+                                   (plusAddr# ww6 (+# 8# ww1))
+                                   0#
+                                   (wordToWord8# (word32ToWord# ww3))
+                                   wild2
+                            of s2
+                            { __DEFAULT ->
+                            case writeIntOffAddr# ww6 0# x1 s2 of s1 { __DEFAULT ->
+                            let { fp' = MallocPtr ww7 ww8 } in
+                            case touch# fp' s1 of s'1 { __DEFAULT ->
+                            case touch# ds s'1 of s'2 { __DEFAULT ->
+                            (# s'2, Str (Buf (ForeignPtr ww6 fp') ww9) x1 (+# ww2 1#) #)
+                            }
+                            }
+                            }
+                            }
+                            } } in
+                      case <=# 16# ww4 of {
+                        __DEFAULT ->
+                          case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                          case newPinnedByteArray# 24# ipv4 of { (# ipv6, ipv7 #) ->
+                          let { fo2 = mutableByteArrayContents# ipv7 } in
+                          case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                          case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                          jump $j2 s'1 fo2 ipv7 ipv5 16#
+                          }
+                          }
+                          }
+                          };
+                        1# ->
+                          let { x = +# ww4 8# } in
+                          case <# x 0# of {
+                            __DEFAULT ->
+                              case newMutVar# NoFinalizers s' of { (# ipv4, ipv5 #) ->
+                              case newPinnedByteArray# x ipv4 of { (# ipv6, ipv7 #) ->
+                              let { fo2 = mutableByteArrayContents# ipv7 } in
+                              case writeIntOffAddr# fo2 0# 0# ipv6 of s2 { __DEFAULT ->
+                              case touch# (MallocPtr ipv7 ipv5) s2 of s'1 { __DEFAULT ->
+                              jump $j2 s'1 fo2 ipv7 ipv5 ww4
+                              }
+                              }
+                              }
+                              };
+                            1# -> case mallocForeignPtrBytes2 of {}
+                          }
+                      } } in
+                case <=# x1 y1 of {
+                  __DEFAULT -> jump $j1 x1;
+                  1# -> jump $j1 y1
+                } } in
+          case ==# ipv3 ww1 of {
+            __DEFAULT -> jump $j;
+            1# ->
+              case <=# (+# ww1 1#) ipv1 of {
+                __DEFAULT -> jump $j;
+                1# ->
+                  case writeWord8OffAddr#
+                         (plusAddr# fo1 (+# 8# ww1))
+                         0#
+                         (wordToWord8# (word32ToWord# ww3))
+                         s'
+                  of s2
+                  { __DEFAULT ->
+                  case writeIntOffAddr# fo1 0# (+# ww1 1#) s2 of s1 { __DEFAULT ->
+                  case touch# ds s1 of s'1 { __DEFAULT ->
+                  (# s'1, Str wild (+# ww1 1#) (+# ww2 1#) #)
+                  }
+                  }
+                  }
+              }
+          }
+          }
+          }
+          }
+          }
+      }
+
+$wsPush
+  = \ ww ww1 ww2 ww3 eta ->
+      case ww of wild { Buf ipv ipv1 ->
+      case ipv of { ForeignPtr fo1 ds ->
+      case ltWord32# ww3 128#Word32 of {
+        __DEFAULT -> $wpushSlow wild ww1 ww2 ww3 eta;
+        1# ->
+          case readIntOffAddr# fo1 0# eta of { (# ipv2, ipv3 #) ->
+          join {
+            $j ipv4 ipv5
+              = case touch# ds ipv4 of s' { __DEFAULT -> (# s', ipv5 #) } } in
+          join {
+            $j1
+              = case $wpushSlow wild ww1 ww2 ww3 ipv2 of { (# ipv4, ipv5 #) ->
+                jump $j ipv4 ipv5
+                } } in
+          case ==# ipv3 ww1 of {
+            __DEFAULT -> jump $j1;
+            1# ->
+              case <# ww1 ipv1 of {
+                __DEFAULT -> jump $j1;
+                1# ->
+                  case writeWord8OffAddr#
+                         (plusAddr# fo1 (+# 8# ww1))
+                         0#
+                         (wordToWord8# (word32ToWord# ww3))
+                         ipv2
+                  of s2
+                  { __DEFAULT ->
+                  case writeIntOffAddr# fo1 0# (+# ww1 1#) s2 of s1 { __DEFAULT ->
+                  jump $j s1 (Str wild (+# ww1 1#) (+# ww2 1#))
+                  }
+                  }
+              }
+          }
+          }
+      }
+      }
+      }
+
+sPush1
+  = \ s w eta ->
+      case s of { Str ww ww1 ww2 ->
+      case w of { W32# ww3 -> $wsPush ww ww1 ww2 ww3 eta }
+      }
+
+sPush = sPush1 `cast` <Co:9> :: ...
+
+Rec {
+sPushn_$s$wsPushn
+  = \ sc sc1 ww eta ->
+      case <=# ww 0# of {
+        __DEFAULT ->
+          case sc1 of { Str ww1 ww2 ww3 ->
+          case $wsPush ww1 ww2 ww3 sc eta of { (# ipv, ipv1 #) ->
+          sPushn_$s$wsPushn sc ipv1 (-# ww 1#) ipv
+          }
+          };
+        1# -> (# eta, sc1 #)
+      }
+end Rec }
+
+$wsPushn
+  = \ s c ww eta ->
+      case <=# ww 0# of {
+        __DEFAULT ->
+          case s of { Str ww1 ww2 ww3 ->
+          case c of { W32# ww4 ->
+          case $wsPush ww1 ww2 ww3 ww4 eta of { (# ipv, ipv1 #) ->
+          sPushn_$s$wsPushn ww4 ipv1 (-# ww 1#) ipv
+          }
+          }
+          };
+        1# -> (# eta, s #)
+      }
+
+sPushn1 = \ s c k eta -> case k of { I# ww -> $wsPushn s c ww eta }
+
+sPushn = sPushn1 `cast` <Co:12> :: ...
+
+$wsExtract
+  = \ ww ww1 ww2 ww3 e0 eta ->
+      case e0 of { I# y ->
+      join { $j = sFromText1 empty eta } in
+      case >=# ww3 y of {
+        __DEFAULT ->
+          case >=# ww3 ww2 of {
+            __DEFAULT ->
+              case <# ww3 0# of {
+                __DEFAULT ->
+                  runRW#
+                    (\ s ->
+                       case readWord8OffAddr# (plusAddr# ww (+# 8# ww3)) 0# s of
+                       { (# ipv, ipv1 #) ->
+                       case touch# ww1 ipv of { __DEFAULT ->
+                       case lazy (W8# ipv1) of { W8# x# ->
+                       case and# 192## (word8ToWord# x#) of {
+                         __DEFAULT ->
+                           join {
+                             $j1 ww4
+                               = let { k = -# ww4 ww3 } in
+                                 join {
+                                   $j2 ww5 ww6 ww7 ww8 ww9
+                                     = case copyAddrToAddrNonOverlapping#
+                                              (plusAddr# ww (+# 8# ww3)) (plusAddr# ww6 8#) k ww5
+                                       of wild3
+                                       { __DEFAULT ->
+                                       case writeIntOffAddr# ww6 0# k wild3 of s2 { __DEFAULT ->
+                                       let { fp' = MallocPtr ww7 ww8 } in
+                                       case touch# fp' s2 of s'1 { __DEFAULT ->
+                                       case touch# ww1 s'1 of s'2 { __DEFAULT ->
+                                       (# s'2,
+                                          let { y1 = -# ww4 1# } in
+                                          case ># ww3 y1 of {
+                                            __DEFAULT ->
+                                              letrec {
+                                                go
+                                                  = \ x ->
+                                                      runRW#
+                                                        (\ s1 ->
+                                                           case readWord8OffAddr#
+                                                                  (plusAddr# ww (+# 8# x)) 0# s1
+                                                           of
+                                                           { (# ipv2, ipv3 #) ->
+                                                           case touch# ww1 ipv2 of { __DEFAULT ->
+                                                           case lazy (W8# ipv3) of { W8# x#1 ->
+                                                           let { lvl10 = go (+# x 1#) } in
+                                                           case and# 192## (word8ToWord# x#1) of {
+                                                             __DEFAULT ->
+                                                               \ a ->
+                                                                 case a of { I# ipv4 ->
+                                                                 case ==# x y1 of {
+                                                                   __DEFAULT ->
+                                                                     lvl10 (I# (+# ipv4 1#));
+                                                                   1# -> I# (+# ipv4 1#)
+                                                                 }
+                                                                 };
+                                                             128## ->
+                                                               case ==# x y1 of {
+                                                                 __DEFAULT -> lvl10;
+                                                                 1# -> breakpoint
+                                                               }
+                                                           }
+                                                           }
+                                                           }
+                                                           }); } in
+                                              case go ww3 sPrev1 of { I# unbx ->
+                                              Str (Buf (ForeignPtr ww6 fp') ww9) k unbx
+                                              };
+                                            1# -> Str (Buf (ForeignPtr ww6 fp') ww9) k 0#
+                                          } #)
+                                       }
+                                       }
+                                       }
+                                       } } in
+                                 case <=# 16# k of {
+                                   __DEFAULT ->
+                                     case newMutVar# NoFinalizers eta of { (# ipv2, ipv3 #) ->
+                                     case newPinnedByteArray# 24# ipv2 of { (# ipv4, ipv5 #) ->
+                                     let { fo1 = mutableByteArrayContents# ipv5 } in
+                                     case writeIntOffAddr# fo1 0# 0# ipv4 of s2 { __DEFAULT ->
+                                     case touch# (MallocPtr ipv5 ipv3) s2 of s'1 { __DEFAULT ->
+                                     jump $j2 s'1 fo1 ipv5 ipv3 16#
+                                     }
+                                     }
+                                     }
+                                     };
+                                   1# ->
+                                     let { x = +# k 8# } in
+                                     case <# x 0# of {
+                                       __DEFAULT ->
+                                         case newMutVar# NoFinalizers eta of { (# ipv2, ipv3 #) ->
+                                         case newPinnedByteArray# x ipv2 of { (# ipv4, ipv5 #) ->
+                                         let { fo1 = mutableByteArrayContents# ipv5 } in
+                                         case writeIntOffAddr# fo1 0# 0# ipv4 of s2 { __DEFAULT ->
+                                         case touch# (MallocPtr ipv5 ipv3) s2 of s'1 { __DEFAULT ->
+                                         jump $j2 s'1 fo1 ipv5 ipv3 k
+                                         }
+                                         }
+                                         }
+                                         };
+                                       1# -> case mallocForeignPtrBytes2 of {}
+                                     }
+                                 } } in
+                           case <=# y ww2 of {
+                             __DEFAULT -> jump $j1 ww2;
+                             1# ->
+                               case <# y ww2 of {
+                                 __DEFAULT -> jump $j1 y;
+                                 1# ->
+                                   runRW#
+                                     (\ s1 ->
+                                        case readWord8OffAddr# (plusAddr# ww (+# 8# y)) 0# s1 of
+                                        { (# ipv2, ipv3 #) ->
+                                        case touch# ww1 ipv2 of { __DEFAULT ->
+                                        case lazy (W8# ipv3) of { W8# x#1 ->
+                                        case and# 192## (word8ToWord# x#1) of {
+                                          __DEFAULT -> jump $j1 y;
+                                          128## -> jump $j1 ww2
+                                        }
+                                        }
+                                        }
+                                        })
+                               }
+                           };
+                         128## -> jump $j
+                       }
+                       }
+                       }
+                       });
+                1# -> jump $j
+              };
+            1# -> jump $j
+          };
+        1# -> jump $j
+      }
+      }
+
+sExtract1
+  = \ s b e0 eta ->
+      case s of { Str ww ww1 ww2 ->
+      case ww of { Buf ww3 ww4 ->
+      case ww3 of { ForeignPtr ww5 ww6 ->
+      case b of { I# ww7 -> $wsExtract ww5 ww6 ww1 ww7 e0 eta }
+      }
+      }
+      }
+
+sExtract = sExtract1 `cast` <Co:12> :: ...
+
+lvl1 = I# 1#
+
+lvl2 = I# 4#
+
+lvl3 = I# 3#
+
+lvl4 = I# 2#
+
+lvl5 = lazy lvl1
+
+lvl6 = lazy lvl2
+
+lvl7 = lazy lvl3
+
+lvl8 = lazy lvl4
+
+sCharWidthAt
+  = \ ds i ->
+      case ds of { Str ds1 bx bx1 ->
+      case ds1 of { Buf fp bx2 ->
+      case fp of { ForeignPtr fo1 ds2 ->
+      case i of { I# x ->
+      case <# x 0# of {
+        __DEFAULT ->
+          case >=# x bx of {
+            __DEFAULT ->
+              runRW#
+                (\ s ->
+                   case readWord8OffAddr# (plusAddr# fo1 (+# 8# x)) 0# s of
+                   { (# ipv, ipv1 #) ->
+                   case ltWord8# ipv1 128#Word8 of {
+                     __DEFAULT ->
+                       case and# 224## (word8ToWord# ipv1) of {
+                         __DEFAULT ->
+                           case and# 240## (word8ToWord# ipv1) of {
+                             __DEFAULT ->
+                               case and# 248## (word8ToWord# ipv1) of {
+                                 __DEFAULT -> case touch# ds2 ipv of { __DEFAULT -> lvl5 };
+                                 240## -> case touch# ds2 ipv of { __DEFAULT -> lvl6 }
+                               };
+                             224## -> case touch# ds2 ipv of { __DEFAULT -> lvl7 }
+                           };
+                         192## -> case touch# ds2 ipv of { __DEFAULT -> lvl8 }
+                       };
+                     1# -> case touch# ds2 ipv of { __DEFAULT -> lvl5 }
+                   }
+                   });
+            1# -> lvl1
+          };
+        1# -> lvl1
+      }
+      }
+      }
+      }
+      }
+
+lvl9 = W32# 65#Word32
+
+sCharAt
+  = \ ds i ->
+      case ds of { Str ds1 bx bx1 ->
+      case ds1 of { Buf fp bx2 ->
+      case fp of { ForeignPtr fo1 ds2 ->
+      case i of { I# x ->
+      case <# x 0# of {
+        __DEFAULT ->
+          case >=# x bx of {
+            __DEFAULT ->
+              runRW#
+                (\ s ->
+                   case readWord8OffAddr# (plusAddr# fo1 (+# 8# x)) 0# s of
+                   { (# ipv, ipv1 #) ->
+                   join {
+                     $j ipv2 ipv3
+                       = case touch# ds2 ipv2 of { __DEFAULT -> lazy ipv3 } } in
+                   join {
+                     $j1 ds4
+                       = case ds4 of {
+                           __DEFAULT ->
+                             jump $j ipv (W32# (wordToWord32# (word8ToWord# ipv1)));
+                           2# ->
+                             case <# (+# x 1#) bx of {
+                               __DEFAULT ->
+                                 jump $j
+                                   ipv
+                                   (W32#
+                                      (timesWord32#
+                                         (wordToWord32# (and# 31## (word8ToWord# ipv1)))
+                                         64#Word32));
+                               1# ->
+                                 case readWord8OffAddr# (plusAddr# fo1 (+# 9# x)) 0# ipv of
+                                 { (# ipv2, ipv3 #) ->
+                                 jump $j
+                                   ipv2
+                                   (W32#
+                                      (wordToWord32#
+                                         (or#
+                                            (word32ToWord#
+                                               (timesWord32#
+                                                  (wordToWord32# (and# 31## (word8ToWord# ipv1)))
+                                                  64#Word32))
+                                            (and# 63## (word8ToWord# ipv3)))))
+                                 }
+                             };
+                           3# ->
+                             case <# (+# x 1#) bx of {
+                               __DEFAULT ->
+                                 case <# (+# x 2#) bx of {
+                                   __DEFAULT ->
+                                     jump $j
+                                       ipv
+                                       (W32#
+                                          (timesWord32#
+                                             (wordToWord32# (and# 15## (word8ToWord# ipv1)))
+                                             4096#Word32));
+                                   1# ->
+                                     case readWord8OffAddr# (plusAddr# fo1 (+# 10# x)) 0# ipv of
+                                     { (# ipv2, ipv3 #) ->
+                                     jump $j
+                                       ipv2
+                                       (W32#
+                                          (wordToWord32#
+                                             (or#
+                                                (and#
+                                                   (word32ToWord#
+                                                      (timesWord32#
+                                                         (wordToWord32#
+                                                            (and# 15## (word8ToWord# ipv1)))
+                                                         4096#Word32))
+                                                   4294967295##)
+                                                (and# 63## (word8ToWord# ipv3)))))
+                                     }
+                                 };
+                               1# ->
+                                 case readWord8OffAddr# (plusAddr# fo1 (+# 9# x)) 0# ipv of
+                                 { (# ipv2, ipv3 #) ->
+                                 case <# (+# x 2#) bx of {
+                                   __DEFAULT ->
+                                     jump $j
+                                       ipv2
+                                       (W32#
+                                          (wordToWord32#
+                                             (or#
+                                                (word32ToWord#
+                                                   (timesWord32#
+                                                      (wordToWord32#
+                                                         (and# 15## (word8ToWord# ipv1)))
+                                                      4096#Word32))
+                                                (word32ToWord#
+                                                   (timesWord32#
+                                                      (wordToWord32#
+                                                         (and# 63## (word8ToWord# ipv3)))
+                                                      64#Word32)))));
+                                   1# ->
+                                     case readWord8OffAddr# (plusAddr# fo1 (+# 10# x)) 0# ipv2 of
+                                     { (# ipv4, ipv5 #) ->
+                                     jump $j
+                                       ipv4
+                                       (W32#
+                                          (wordToWord32#
+                                             (or#
+                                                (and#
+                                                   (or#
+                                                      (word32ToWord#
+                                                         (timesWord32#
+                                                            (wordToWord32#
+                                                               (and# 15## (word8ToWord# ipv1)))
+                                                            4096#Word32))
+                                                      (word32ToWord#
+                                                         (timesWord32#
+                                                            (wordToWord32#
+                                                               (and# 63## (word8ToWord# ipv3)))
+                                                            64#Word32)))
+                                                   4294967295##)
+                                                (and# 63## (word8ToWord# ipv5)))))
+                                     }
+                                 }
+                                 }
+                             };
+                           4# ->
+                             join {
+                               $w$j ipv2 ww
+                                 = case <# (+# x 2#) bx of {
+                                     __DEFAULT ->
+                                       case <# (+# x 3#) bx of {
+                                         __DEFAULT ->
+                                           jump $j
+                                             ipv2
+                                             (W32#
+                                                (wordToWord32#
+                                                   (or#
+                                                      (word32ToWord#
+                                                         (timesWord32#
+                                                            (wordToWord32#
+                                                               (and# 7## (word8ToWord# ipv1)))
+                                                            262144#Word32))
+                                                      (word32ToWord#
+                                                         (timesWord32# ww 4096#Word32)))));
+                                         1# ->
+                                           case readWord8OffAddr# (plusAddr# fo1 (+# 11# x)) 0# ipv2
+                                           of
+                                           { (# ipv3, ipv4 #) ->
+                                           jump $j
+                                             ipv3
+                                             (W32#
+                                                (wordToWord32#
+                                                   (or#
+                                                      (and#
+                                                         (or#
+                                                            (word32ToWord#
+                                                               (timesWord32#
+                                                                  (wordToWord32#
+                                                                     (and# 7## (word8ToWord# ipv1)))
+                                                                  262144#Word32))
+                                                            (word32ToWord#
+                                                               (timesWord32# ww 4096#Word32)))
+                                                         4294967295##)
+                                                      (and# 63## (word8ToWord# ipv4)))))
+                                           }
+                                       };
+                                     1# ->
+                                       case readWord8OffAddr# (plusAddr# fo1 (+# 10# x)) 0# ipv2 of
+                                       { (# ipv3, ipv4 #) ->
+                                       case <# (+# x 3#) bx of {
+                                         __DEFAULT ->
+                                           jump $j
+                                             ipv3
+                                             (W32#
+                                                (wordToWord32#
+                                                   (or#
+                                                      (and#
+                                                         (or#
+                                                            (word32ToWord#
+                                                               (timesWord32#
+                                                                  (wordToWord32#
+                                                                     (and# 7## (word8ToWord# ipv1)))
+                                                                  262144#Word32))
+                                                            (word32ToWord#
+                                                               (timesWord32# ww 4096#Word32)))
+                                                         4294967295##)
+                                                      (word32ToWord#
+                                                         (timesWord32#
+                                                            (wordToWord32#
+                                                               (and# 63## (word8ToWord# ipv4)))
+                                                            64#Word32)))));
+                                         1# ->
+                                           case readWord8OffAddr# (plusAddr# fo1 (+# 11# x)) 0# ipv3
+                                           of
+                                           { (# ipv5, ipv6 #) ->
+                                           jump $j
+                                             ipv5
+                                             (W32#
+                                                (wordToWord32#
+                                                   (or#
+                                                      (and#
+                                                         (or#
+                                                            (and#
+                                                               (or#
+                                                                  (word32ToWord#
+                                                                     (timesWord32#
+                                                                        (wordToWord32#
+                                                                           (and#
+                                                                              7##
+                                                                              (word8ToWord# ipv1)))
+                                                                        262144#Word32))
+                                                                  (word32ToWord#
+                                                                     (timesWord32# ww 4096#Word32)))
+                                                               4294967295##)
+                                                            (word32ToWord#
+                                                               (timesWord32#
+                                                                  (wordToWord32#
+                                                                     (and#
+                                                                        63## (word8ToWord# ipv4)))
+                                                                  64#Word32)))
+                                                         4294967295##)
+                                                      (and# 63## (word8ToWord# ipv6)))))
+                                           }
+                                       }
+                                       }
+                                   } } in
+                             case <# (+# x 1#) bx of {
+                               __DEFAULT -> jump $w$j ipv 0#Word32;
+                               1# ->
+                                 case readWord8OffAddr# (plusAddr# fo1 (+# 9# x)) 0# ipv of
+                                 { (# ipv2, ipv3 #) ->
+                                 jump $w$j ipv2 (wordToWord32# (and# 63## (word8ToWord# ipv3)))
+                                 }
+                             }
+                         } } in
+                   case ltWord8# ipv1 128#Word8 of {
+                     __DEFAULT ->
+                       case and# 224## (word8ToWord# ipv1) of {
+                         __DEFAULT ->
+                           case and# 240## (word8ToWord# ipv1) of {
+                             __DEFAULT ->
+                               case and# 248## (word8ToWord# ipv1) of {
+                                 __DEFAULT -> jump $j1 1#;
+                                 240## -> jump $j1 4#
+                               };
+                             224## -> jump $j1 3#
+                           };
+                         192## -> jump $j1 2#
+                       };
+                     1# -> jump $j ipv (W32# (wordToWord32# (word8ToWord# ipv1)))
+                   }
+                   });
+            1# -> lvl9
+          };
+        1# -> lvl9
+      }
+      }
+      }
+      }
+      }
+
+
+------ Local rules for imported ids --------
+"SC:$wsPushn0" [2]
+    forall sc sc1. $wsPushn sc1 (W32# sc) = sPushn_$s$wsPushn sc sc1
+

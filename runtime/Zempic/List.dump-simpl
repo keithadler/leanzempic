@@ -1,0 +1,91 @@
+
+==================== Tidy Core ====================
+
+Result size of Tidy Core
+  = {terms: 124, types: 318, coercions: 12, joins: 2/2}
+
+zNil = \ _ -> []
+
+zCons = \ _ h t -> : h t
+
+zMap = map
+
+zFilter
+  = \ p eta ->
+      filter
+        (\ x ->
+           case unsafeEqualityProof of { UnsafeRefl co ->
+           (p x) `cast` <Co:3> :: ...
+           })
+        eta
+
+zAppend = ++
+
+Rec {
+go
+  = \ ds ds1 ->
+      case ds of {
+        [] -> [];
+        : ipv ipv1 ->
+          case ds1 of {
+            [] -> [];
+            : ipv2 ipv3 ->
+              : (case unsafeEqualityProof of { UnsafeRefl co ->
+                 (ipv, ipv2) `cast` <Co:3> :: ...
+                 })
+                (go ipv1 ipv3)
+          }
+      }
+end Rec }
+
+zZip = go
+
+zPair = \ @a @b _ _ a1 b1 -> (a1, b1)
+
+$trModule4 = "main"#
+
+$trModule3 = TrNameS $trModule4
+
+$trModule2 = "Zempic.List"#
+
+$trModule1 = TrNameS $trModule2
+
+$trModule = Module $trModule3 $trModule1
+
+zAll
+  = \ p eta ->
+      joinrec {
+        go1 ds
+          = case ds of {
+              [] -> True;
+              : y ys ->
+                case unsafeEqualityProof of { UnsafeRefl co ->
+                case (p y) `cast` <Co:3> :: ... of {
+                  False -> False;
+                  True -> jump go1 ys
+                }
+                }
+            }; } in
+      jump go1 eta
+
+zAny
+  = \ p eta ->
+      joinrec {
+        go1 ds
+          = case ds of {
+              [] -> False;
+              : y ys ->
+                case unsafeEqualityProof of { UnsafeRefl co ->
+                case (p y) `cast` <Co:3> :: ... of {
+                  False -> jump go1 ys;
+                  True -> True
+                }
+                }
+            }; } in
+      jump go1 eta
+
+zFoldr = foldr
+
+zFoldl = foldl'
+
+

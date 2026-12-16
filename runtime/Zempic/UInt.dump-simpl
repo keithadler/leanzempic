@@ -1,0 +1,507 @@
+
+==================== Tidy Core ====================
+
+Result size of Tidy Core
+  = {terms: 885, types: 505, coercions: 0, joins: 0/20}
+
+$trModule4 = "main"#
+
+$trModule3 = TrNameS $trModule4
+
+$trModule2 = "Zempic.UInt"#
+
+$trModule1 = TrNameS $trModule2
+
+$trModule = Module $trModule3 $trModule1
+
+u8Compl = $fBitsWord8_$ccomplement
+
+u8Xor = $fBitsWord8_$cxor
+
+u8Lor = $fBitsWord8_$c.|.
+
+u8Land = $fBitsWord8_$c.&.
+
+u8Eq = eqWord8
+
+u8Le = leWord8
+
+u8Lt = ltWord8
+
+u16Compl = $fBitsWord16_$ccomplement
+
+u16Xor = $fBitsWord16_$cxor
+
+u16Lor = $fBitsWord16_$c.|.
+
+u16Land = $fBitsWord16_$c.&.
+
+u16Eq = eqWord16
+
+u16Le = leWord16
+
+u16Lt = ltWord16
+
+u32Compl = $fBitsWord32_$ccomplement
+
+u32Xor = $fBitsWord32_$cxor
+
+u32Lor = $fBitsWord32_$c.|.
+
+u32Land = $fBitsWord32_$c.&.
+
+u32Eq = eqWord32
+
+u32Le = leWord32
+
+u32Lt = ltWord32
+
+u64Compl = $fBitsWord64_$ccomplement
+
+u64Xor = $fBitsWord64_$cxor
+
+u64Lor = $fBitsWord64_$c.|.
+
+u64Land = $fBitsWord64_$c.&.
+
+u64Eq = eqWord64
+
+u64Le = leWord64
+
+u64Lt = ltWord64
+
+uszCompl = $fBitsWord_$ccomplement
+
+uszXor = $fBitsWord_$cxor
+
+uszLor = $fBitsWord_$c.|.
+
+uszLand = $fBitsWord_$c.&.
+
+uszNeg = $fNumWord_$cnegate
+
+uszMul = $fNumWord_$c*
+
+uszSub = $fNumWord_$c-
+
+uszAdd = $fNumWord_$c+
+
+u64ToUsz
+  = \ eta -> case eta of { W64# x# -> W# (word64ToWord# x#) }
+
+u32ToUsz
+  = \ eta -> case eta of { W32# x# -> W# (word32ToWord# x#) }
+
+u16ToUsz
+  = \ eta -> case eta of { W16# x# -> W# (word16ToWord# x#) }
+
+u8ToUsz = \ eta -> case eta of { W8# x# -> W# (word8ToWord# x#) }
+
+uszEq = eqWord
+
+uszLe = leWord
+
+uszLt = ltWord
+
+u64ToU8
+  = \ eta ->
+      case eta of { W64# x# -> W8# (wordToWord8# (word64ToWord# x#)) }
+
+u32ToU8
+  = \ eta ->
+      case eta of { W32# x# -> W8# (wordToWord8# (word32ToWord# x#)) }
+
+u16ToU8
+  = \ eta ->
+      case eta of { W16# x# -> W8# (wordToWord8# (word16ToWord# x#)) }
+
+u8Neg = $fNumWord8_$cnegate
+
+u8Shr
+  = \ x y ->
+      case x of { W8# x# ->
+      case y of { W8# x#1 ->
+      let { ds = word8ToWord# (remWord8# x#1 8#Word8) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W8#
+            (wordToWord8#
+               (and#
+                  (uncheckedShiftRL# (word8ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u8Shl
+  = \ x y ->
+      case x of { W8# x# ->
+      case y of { W8# x#1 ->
+      let { ds = word8ToWord# (remWord8# x#1 8#Word8) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W8#
+            (wordToWord8#
+               (and#
+                  (uncheckedShiftL# (word8ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u8Mod
+  = \ x y ->
+      case y of { W8# x1 ->
+      case word8ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W8# x# ->
+          case remWord8# x# x1 of ds1 { __DEFAULT -> W8# ds1 }
+          };
+        0## -> x
+      }
+      }
+
+lvl = W8# 0#Word8
+
+u8Div
+  = \ x y ->
+      case y of { W8# x1 ->
+      case word8ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W8# x# ->
+          case quotWord8# x# x1 of ds1 { __DEFAULT -> W8# ds1 }
+          };
+        0## -> lvl
+      }
+      }
+
+u8Mul = $fNumWord8_$c*
+
+u8Sub = $fNumWord8_$c-
+
+u8Add = $fNumWord8_$c+
+
+u64ToU16
+  = \ eta ->
+      case eta of { W64# x# -> W16# (wordToWord16# (word64ToWord# x#)) }
+
+u32ToU16
+  = \ eta ->
+      case eta of { W32# x# -> W16# (wordToWord16# (word32ToWord# x#)) }
+
+u16Neg = $fNumWord16_$cnegate
+
+u16Shr
+  = \ x y ->
+      case x of { W16# x# ->
+      case y of { W16# x#1 ->
+      let { ds = word16ToWord# (remWord16# x#1 16#Word16) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W16#
+            (wordToWord16#
+               (and#
+                  (uncheckedShiftRL# (word16ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u16Shl
+  = \ x y ->
+      case x of { W16# x# ->
+      case y of { W16# x#1 ->
+      let { ds = word16ToWord# (remWord16# x#1 16#Word16) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W16#
+            (wordToWord16#
+               (and#
+                  (uncheckedShiftL# (word16ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u16Mod
+  = \ x y ->
+      case y of { W16# x1 ->
+      case word16ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W16# x# ->
+          case remWord16# x# x1 of ds1 { __DEFAULT -> W16# ds1 }
+          };
+        0## -> x
+      }
+      }
+
+lvl1 = W16# 0#Word16
+
+u16Div
+  = \ x y ->
+      case y of { W16# x1 ->
+      case word16ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W16# x# ->
+          case quotWord16# x# x1 of ds1 { __DEFAULT -> W16# ds1 }
+          };
+        0## -> lvl1
+      }
+      }
+
+u16Mul = $fNumWord16_$c*
+
+u16Sub = $fNumWord16_$c-
+
+u16Add = $fNumWord16_$c+
+
+u8ToU16
+  = \ eta ->
+      case eta of { W8# x# -> W16# (wordToWord16# (word8ToWord# x#)) }
+
+u64ToU32
+  = \ eta ->
+      case eta of { W64# x# -> W32# (wordToWord32# (word64ToWord# x#)) }
+
+u32Neg = $fNumWord32_$cnegate
+
+u32Shr
+  = \ x y ->
+      case x of { W32# x# ->
+      case y of { W32# x#1 ->
+      let { ds = word32ToWord# (remWord32# x#1 32#Word32) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W32#
+            (wordToWord32#
+               (and#
+                  (uncheckedShiftRL# (word32ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u32Shl
+  = \ x y ->
+      case x of { W32# x# ->
+      case y of { W32# x#1 ->
+      let { ds = word32ToWord# (remWord32# x#1 32#Word32) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W32#
+            (wordToWord32#
+               (and#
+                  (uncheckedShiftL# (word32ToWord# x#) ds1)
+                  (int2Word# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u32Mod
+  = \ x y ->
+      case y of { W32# x1 ->
+      case word32ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W32# x# ->
+          case remWord32# x# x1 of ds1 { __DEFAULT -> W32# ds1 }
+          };
+        0## -> x
+      }
+      }
+
+lvl2 = W32# 0#Word32
+
+u32Div
+  = \ x y ->
+      case y of { W32# x1 ->
+      case word32ToWord# x1 of {
+        __DEFAULT ->
+          case x of { W32# x# ->
+          case quotWord32# x# x1 of ds1 { __DEFAULT -> W32# ds1 }
+          };
+        0## -> lvl2
+      }
+      }
+
+u32Mul = $fNumWord32_$c*
+
+u32Sub = $fNumWord32_$c-
+
+u32Add = $fNumWord32_$c+
+
+u16ToU32
+  = \ eta ->
+      case eta of { W16# x# -> W32# (wordToWord32# (word16ToWord# x#)) }
+
+u8ToU32
+  = \ eta ->
+      case eta of { W8# x# -> W32# (wordToWord32# (word8ToWord# x#)) }
+
+u64Neg = $fNumWord64_$cnegate
+
+u64Shr
+  = \ x y ->
+      case x of { W64# x# ->
+      case y of { W64# x#1 ->
+      let { ds = word64ToWord# (remWord64# x#1 64#Word64) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W64#
+            (and64#
+               (uncheckedShiftRL64# x# ds1)
+               (int64ToWord64# (intToInt64# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u64Shl
+  = \ x y ->
+      case x of { W64# x# ->
+      case y of { W64# x#1 ->
+      let { ds = word64ToWord# (remWord64# x#1 64#Word64) } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W64#
+            (and64#
+               (uncheckedShiftL64# x# ds1)
+               (int64ToWord64# (intToInt64# (negateInt# (<# ds1 64#)))))
+      }
+      }
+      }
+
+u64Mod
+  = \ x y ->
+      case y of { W64# x1 ->
+      case x1 of wild1 {
+        __DEFAULT ->
+          case x of { W64# x# ->
+          case remWord64# x# wild1 of ds1 { __DEFAULT -> W64# ds1 }
+          };
+        0#Word64 -> x
+      }
+      }
+
+lvl3 = W64# 0#Word64
+
+u64Div
+  = \ x y ->
+      case y of { W64# x1 ->
+      case x1 of wild1 {
+        __DEFAULT ->
+          case x of { W64# x# ->
+          case quotWord64# x# wild1 of ds1 { __DEFAULT -> W64# ds1 }
+          };
+        0#Word64 -> lvl3
+      }
+      }
+
+u64Mul = $fNumWord64_$c*
+
+u64Sub = $fNumWord64_$c-
+
+u64Add = $fNumWord64_$c+
+
+u32ToU64
+  = \ eta ->
+      case eta of { W32# x# ->
+      W64# (int64ToWord64# (intToInt64# (word2Int# (word32ToWord# x#))))
+      }
+
+u16ToU64
+  = \ eta ->
+      case eta of { W16# x# ->
+      W64# (int64ToWord64# (intToInt64# (word2Int# (word16ToWord# x#))))
+      }
+
+u8ToU64
+  = \ eta ->
+      case eta of { W8# x# ->
+      W64# (int64ToWord64# (intToInt64# (word2Int# (word8ToWord# x#))))
+      }
+
+uszToU64
+  = \ eta -> case eta of { W# x# -> W64# (wordToWord64# x#) }
+
+uszToU32
+  = \ eta -> case eta of { W# x# -> W32# (wordToWord32# x#) }
+
+uszToU16
+  = \ eta -> case eta of { W# x# -> W16# (wordToWord16# x#) }
+
+uszToU8 = \ eta -> case eta of { W# x# -> W8# (wordToWord8# x#) }
+
+uszShr
+  = \ x y ->
+      case x of { W# x# ->
+      case y of { W# x#1 ->
+      let { ds = remWord# x#1 64## } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W#
+            (and#
+               (uncheckedShiftRL# x# ds1) (int2Word# (negateInt# (<# ds1 64#))))
+      }
+      }
+      }
+
+uszShl
+  = \ x y ->
+      case x of { W# x# ->
+      case y of { W# x#1 ->
+      let { ds = remWord# x#1 64## } in
+      let { ds1 = word2Int# ds } in
+      case >=# ds1 0# of {
+        __DEFAULT -> overflowError;
+        1# ->
+          W#
+            (and#
+               (uncheckedShiftL# x# ds1) (int2Word# (negateInt# (<# ds1 64#))))
+      }
+      }
+      }
+
+uszMod
+  = \ x y ->
+      case y of { W# x1 ->
+      case x1 of wild1 {
+        __DEFAULT ->
+          case x of { W# x# ->
+          case remWord# x# wild1 of ds1 { __DEFAULT -> W# ds1 }
+          };
+        0## -> x
+      }
+      }
+
+lvl4 = W# 0##
+
+uszDiv
+  = \ x y ->
+      case y of { W# x1 ->
+      case x1 of wild1 {
+        __DEFAULT ->
+          case x of { W# x# ->
+          case quotWord# x# wild1 of ds1 { __DEFAULT -> W# ds1 }
+          };
+        0## -> lvl4
+      }
+      }
+
+

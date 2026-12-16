@@ -1,0 +1,36 @@
+
+==================== Tidy Core ====================
+
+Result size of Tidy Core
+  = {terms: 42, types: 98, coercions: 6, joins: 0/0}
+
+zo = \ @a -> unsafeCoerce
+
+erased
+  = case unsafeEqualityProof of { UnsafeRefl co ->
+    () `cast` <Co:3> :: ...
+    }
+
+zu = unsafeCoerce
+
+zap
+  = \ f x ->
+      case unsafeEqualityProof of { UnsafeRefl co ->
+      (f `cast` <Co:3> :: ...) x
+      }
+
+propagateMark = \ _ _ _ ys -> ys
+
+propagateMark2 = \ _ t -> t
+
+$trModule4 = "main"#
+
+$trModule3 = TrNameS $trModule4
+
+$trModule2 = "Zempic.Runtime"#
+
+$trModule1 = TrNameS $trModule2
+
+$trModule = Module $trModule3 $trModule1
+
+
