@@ -80,6 +80,15 @@ def discover(out,systems,prior):
     search("binary25.raw",["cycles","25"],binary)
     with (out/"bigger.raw").open("w") as f:
         for j,(rs,use) in enumerate(zip(systems,binary)):
+            if groups[j]=="Wenzel_16" and not prior[j]:
+                n=1+max(x for pair in rs for w in pair for x in w)
+                for rev in (False,True):
+                    oriented=[(l[::-1],r[::-1]) for l,r in rs] if rev else rs
+                    cert=prefixes(oriented,n,1,rev,factors=True)
+                    if cert:
+                        print(j,cert,file=f)
+                        break
+                continue
             if not use:
                 continue
             for k in [5,6]:
@@ -129,6 +138,12 @@ def assemble(out,systems):
                 if row!="-" and replay(rs,row):
                     candidate,label=row,"matrix"
                     break
+        if label=="unknown" and loop=="-":
+            from arctic import proposal
+            if any(l[-1:]==(0,) for l,r in rs) and all(
+                    len(w)<=4 and max(w,default=0)<7 for pair in rs for w in pair):
+                if replay(rs,proposal()):
+                    candidate,label=proposal(),"arctic"
         trace=expand(rs,loop)
         if trace!="-":
             if label!="unknown" or not loop_ok(rs,trace):

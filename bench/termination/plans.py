@@ -13,6 +13,12 @@ def residual(rs, plan):
         return rs
     for stage in plan.split(";"):
         direction, *tokens = stage.split()
+        if direction == "J":
+            from arctic import remove
+            rs = remove(rs, *tokens)
+            if rs is None:
+                return None
+            continue
         if direction in ("G", "H"):
             from full import oracle
             table = [tuple(map(int, token.split(","))) for token in tokens]

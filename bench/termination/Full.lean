@@ -692,7 +692,233 @@ theorem sound (ok : valid t rs = true) : WellFounded (StepW rs) := by
   exact fun h => drop ok h (Nat.succ_pos _)
 end Scoring
 
+-- Max-plus matrices with a homogeneous last coordinate. Zero denotes
+-- minus infinity, n+1 denotes n. Score every suffix beginning with marker 0.
+namespace Arctic
+open Scoring
+def times (x y : Nat) := if x = 0 ∨ y = 0 then 0 else x+y-1
+def peak (f : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | n+1 => max (f n) (peak f n)
+
+theorem bound {f : Nat → Nat} {n b : Nat} :
+    peak f n ≤ b ↔ ∀ i, i < n → f i ≤ b := by
+  induction n with
+  | zero => simp [peak]
+  | succ n ih =>
+    rw [peak, Nat.max_le, ih]
+    exact ⟨fun ⟨a,h⟩ i hi => if e : i = n then e.symm ▸ a else h i (by omega),
+      fun h => ⟨h n (by omega),fun i hi => h i (by omega)⟩⟩
+
+theorem below {f : Nat → Nat} {i n : Nat} (h : i < n) : f i ≤ peak f n :=
+  bound.mp (Nat.le_refl _) i h
+
+theorem dist (x : Nat) (f : Nat → Nat) (n : Nat) :
+    times x (peak f n) = peak (fun i => times x (f i)) n := by
+  induction n with
+  | zero => simp [peak,times]
+  | succ n ih =>
+    rw [peak,peak,← ih]
+    unfold times
+    (repeat' split) <;> omega
+
+theorem dot (x : Nat → Nat) (y : Nat → Nat → Nat) (z : Nat → Nat) :
+    peak (fun k => times (x k) (peak (fun j => times (y k j) (z j)) 6)) 6 =
+    peak (fun j => times (peak (fun k => times (x k) (y k j)) 6) (z j)) 6 := by
+  have assoc (a b c) : times a (times b c) = times c (times a b) := by
+    unfold times
+    (repeat' split) <;> omega
+  have eq (a b) : times a b = times b a := by unfold times; (repeat' split) <;> omega
+  apply Nat.le_antisymm
+  · apply bound.mpr
+    intro k hk
+    rw [dist]
+    apply bound.mpr
+    intro j hj
+    apply Nat.le_trans _ (below hj)
+    rw [assoc,eq _ (z j),dist]
+    exact below (f := fun i => times (z j) (times (x i) (y i j))) hk
+  · apply bound.mpr
+    intro j hj
+    rw [eq _ (z j),dist]
+    apply bound.mpr
+    intro k hk
+    apply Nat.le_trans _ (below hk)
+    rw [← assoc,dist]
+    exact below (f := fun i => times (x k) (times (y k i) (z i))) hj
+
+def entry (t : StrW) (a i j : Nat) :=
+  if i = 5 then if 5 = j then 1 else 0 else getN t (30*a+6*i+j)
+
+def mat (t : StrW) : StrW → Nat → Nat → Nat
+  | .endW,i,j => if i = j then 1 else 0
+  | .sym a w,i,j => peak (fun k => times (entry t a i k) (mat t w k j)) 6
+
+def val (t w : StrW) (i : Nat) := mat t w i 5
+
+theorem unit (f : Nat → Nat) {i : Nat} (hi : i < 6) :
+    peak (fun j => times (if i = j then 1 else 0) (f j)) 6 = f i := by
+  apply Nat.le_antisymm
+  · apply bound.mpr
+    intro j _
+    by_cases h : i = j
+    · subst j; unfold times; (repeat' split) <;> omega
+    · simp [h,times]
+  · apply Nat.le_trans _ (below hi)
+    simp [times]; split <;> omega
+
+theorem last (t w : StrW) : val t w 5 = 1 := by
+  induction w with
+  | endW => rfl
+  | sym a w ih =>
+    change peak (fun j => times (if 5 = j then 1 else 0) (val t w j)) 6 = 1
+    rw [unit _ (by decide),ih]
+
+theorem app (t w s : StrW) {i : Nat} (hi : i < 6) :
+    val t (appW w s) i = peak (fun j => times (mat t w i j) (val t s j)) 6 := by
+  induction w generalizing i with
+  | endW => exact (unit (val t s) hi).symm
+  | sym a w ih =>
+    change peak (fun k => times (entry t a i k) (val t (appW w s) k)) 6 = _
+    conv => rhs; simp only [mat]
+    rw [← dot (entry t a i) (mat t w) (val t s)] <;> try rfl
+    apply Nat.le_antisymm <;> apply bound.mpr <;> intro k hk <;>
+      apply Nat.le_trans _ (below hk) <;> rw [ih hk] <;> exact Nat.le_refl _
+
+def free : StrW → Bool
+  | .endW => true
+  | .sym i w => i != 0 && free w
+
+def marked : StrW → Bool
+  | .sym 0 w => free w
+  | _ => false
+
+def score (t : StrW) : StrW → Nat
+  | .endW => 0
+  | .sym i w => score t w + if i = 0 then val t (.sym i w) 0 else 0
+
+def check (t : StrW) (l r : StrW) :=
+  allN (fun i => allN (fun j => decide (mat t r i j ≤ mat t l i j)) 6) 6 &&
+  ((free l && free r) ||
+   (marked l && marked r && decide (0 < val t l 0) &&
+    allN (fun j => mat t r 0 j == 0 || decide (mat t r 0 j < mat t l 0 j)) 6))
+
+def valid (t : StrW) : SystemR → Bool
+  | .done => true
+  | .add l r rs => check t l r && valid t rs
+
+def keep : SystemR → SystemR
+  | .done => .done
+  | .add l r rs => if free l then .add l r (keep rs) else keep rs
+
+variable {t l r : StrW} {rs : SystemR}
+
+theorem member (h : valid t rs = true) (m : HasRule rs l r) :
+    check t l r = true ∧ (free l = true → HasRule (keep rs) l r) := by
+  induction m with
+  | here =>
+    simp only [valid,Bool.and_eq_true] at h
+    exact ⟨h.1,fun e => by rw [keep,ite_eq_left e]; exact .here⟩
+  | later _ ih =>
+    simp only [valid,Bool.and_eq_true] at h
+    obtain ⟨a,b⟩ := ih h.2
+    refine ⟨a,fun e => ?_⟩
+    rw [keep]; split
+    · exact .later (b e)
+    · exact b e
+
+theorem plain (t s : StrW) (h : free l = true) : score t (appW l s) = score t s := by
+  induction l with
+  | endW => rfl
+  | sym i w ih =>
+    simp [free] at h
+    simp [appW,score,h.1,ih h.2]
+
+theorem mark (t s : StrW) (h : marked l = true) :
+    score t (appW l s) = score t s + val t (appW l s) 0 := by
+  cases l with
+  | endW => contradiction
+  | sym i w =>
+    cases i with
+    | succ => contradiction
+    | zero => simp [appW,score,plain t s (l := w) h]
+
+theorem mono {x y z : Nat} (h : y ≤ z) : times x y ≤ times x z := by
+  unfold times; (repeat' split) <;> omega
+
+theorem progress {u v : StrW} (h : valid t rs = true) (st : StepW rs u v) :
+    (∀ i, i < 6 → val t u i ≤ val t v i) ∧ score t u ≤ score t v ∧
+    (score t u < score t v ∨ StepW (keep rs) u v) := by
+  induction st with
+  | @root l r s m =>
+    obtain ⟨ok,mem⟩ := member h m
+    simp only [check,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq] at ok
+    constructor
+    · intro i hi
+      rw [app _ _ _ hi,app _ _ _ hi]
+      apply bound.mpr
+      intro j hj
+      apply Nat.le_trans _ (below hj)
+      have row := selectN ok.1 hi
+      have cmp := selectN row hj
+      simp at cmp
+      unfold times; (repeat' split) <;> omega
+    rcases ok.2 with a|⟨⟨⟨a,b⟩,pos⟩,d⟩
+    · rw [plain t s a.1,plain t s a.2]
+      exact ⟨Nat.le_refl _,.inr (.root (mem a.1))⟩
+    have lt : val t (appW r s) 0 < val t (appW l s) 0 := by
+      rw [app _ _ _ (by decide : 0 < 6),app _ _ _ (by decide : 0 < 6)]
+      let z := peak (fun j => times (mat t l 0 j) (val t s j)) 6
+      have zp : 0 < z := by
+        apply Nat.lt_of_lt_of_le _ (below (by decide : 5 < 6))
+        rw [last]; unfold val at pos; unfold times; (repeat' split) <;> omega
+      apply Nat.lt_of_le_of_lt _ (show z-1 < z by omega)
+      apply bound.mpr
+      intro j hj
+      have hj' : times (mat t l 0 j) (val t s j) ≤ z := below (f := fun k => times (mat t l 0 k) (val t s k)) hj
+      have dj := selectN d hj
+      simp at dj
+      unfold times at hj' ⊢
+      (repeat' split at *) <;> omega
+    rw [mark t s a,mark t s b]
+    exact ⟨by omega,.inl (by omega)⟩
+  | @under u v i _ ih =>
+    have le (j : Nat) (_ : j < 6) : val t (.sym i u) j ≤ val t (.sym i v) j := by
+      unfold val; rw [mat,mat]
+      apply bound.mpr
+      intro k hk
+      apply Nat.le_trans _ (below hk)
+      exact mono (ih.1 k hk)
+    refine ⟨le,?_⟩
+    rw [score,score]
+    have := le 0 (by decide)
+    obtain ⟨_,a,b⟩ := ih
+    constructor
+    · split <;> omega
+    · rcases b with lt|step
+      · left; split <;> omega
+      · exact .inr (.under step)
+theorem liftStage (h : valid t rs = true) (wf : WellFounded (StepW (keep rs))) :
+    WellFounded (StepW rs) := by
+  have aux (n : Nat) : ∀ w, score t w ≤ n → Acc (StepW rs) w := by
+    induction n using Nat.strongRecOn with
+    | ind n smaller =>
+      intro w
+      induction w using wf.induction with
+      | h w ih =>
+        intro bound
+        constructor
+        intro u step
+        obtain ⟨_,le,alt⟩ := progress h step
+        rcases alt with lt|mem
+        · exact smaller _ (show score t u < n by omega) u (Nat.le_refl _)
+        · exact ih _ mem (by omega)
+  exact ⟨fun w => aux _ w (Nat.le_refl _)⟩
+
+end Arctic
+
 inductive PlanW where
+  | arctic (t : StrW) (rest : PlanW)
   | state (rev : Bool) (t : Scorer)
   | cube (rev : Bool) (t : Three.Tables) (rest : PlanW)
   | graph (rev : Bool) (t : TableC)
@@ -707,6 +933,7 @@ def replayW (rs : SystemR) : PlanW → Bool
     let sys := if rev then flipR rs else rs
     weakAll t sys && replayW (keep t sys) rest
 
+  | .arctic t rest => Arctic.valid t (flipR rs) && replayW (Arctic.keep (flipR rs)) rest
   | .cube rev t rest =>
     let sys := if rev then flipR rs else rs
     Three.weakAll t sys && replayW (Three.keep t sys) rest
@@ -732,6 +959,9 @@ theorem sound {p : PlanW} (ok : replayW rs p = true) : WellFounded (StepW rs) :=
     cases rev
     · exact wf
     · exact unflip wf
+  | arctic t rest ih =>
+    simp only [replayW, Bool.and_eq_true] at ok
+    exact unflip (Arctic.liftStage ok.1 (ih ok.2))
   | cube rev t rest ih =>
     simp only [replayW, Bool.and_eq_true] at ok
     have wf := Three.liftStage ok.1 (ih ok.2)
@@ -883,6 +1113,9 @@ def readPlan (line : String) : IO PlanW := do
       let [some (m+1),some (n+1),some (b+1)] := [m,n,b].map String.toNat?
         | throw (IO.userError "bad dimensions")
       plan := .state (flag == "T") ⟨m,n,b,← readW e,← readW c,← readW g⟩
+    else if flag == "J" then
+      let [token] := tokens | throw (IO.userError "bad arctic table")
+      plan := .arctic (← readW token) plan
     else if flag == "C" || flag == "B" then
       let mut t := Three.Tables.empty
       for token in tokens.reverse do

@@ -95,6 +95,18 @@ def main(path):
         ([(A,B)], unsafe, 0),
         ([(A,A)], scalar, 0),
         ([(A,B)], f"S 1 2 1 0,0 {2**100},0 0", 1)]
+    from arctic import proposal
+    arc = proposal()
+    marked = ((5,0), A)
+    plain = ((2,4),(4,2))
+    scores.extend([
+        ([marked,plain],arc,1),
+        ([marked,plain],arc.split(";")[0],0),
+        ([marked],arc.split(";")[0],1),
+        ([(A,A)],arc,0),
+        ([((0,5,0),A)],arc,0),
+        ([marked],"J 0",0),
+        ([marked[::-1]],arc,0)])
     cycle = [(A,B),(B,A)]
     loops = [
         (cycle, "0;;;/0/1/;/1/0/", 1),
@@ -113,7 +125,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("52 hand-labeled checks passed for every implementation and oracle")
+    print("59 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ module Main where
 
 import FullCheck (ZT_StrW(..), ZT_TableC(..), ZT_SystemR(..), ZT_Candidates(..),
                   ZT_Coeff(..), ZT_PlanW(..), ZT_Scorer(..), ZT_LoopW(..), ZT_PathW(..), z_Loops_check, ZT_Three_Tables(..), ZT_Three_Matrix(..), z_replayW, z_searchC)
+import Data.List (transpose)
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import GHC.Clock (getMonotonicTimeNSec)
@@ -170,6 +171,29 @@ replay rules (ZC_PlanW_graph rev t) =
   where
     backwards ZC_SystemR_done = ZC_SystemR_done
     backwards (ZC_SystemR_add l r rs) = ZC_SystemR_add (mirror l) (mirror r) (backwards rs)
+replay rules (ZC_PlanW_arctic tableW rest) = maybe False (\rs -> replay rs rest) (remove rules)
+  where
+    word ZC_StrW_endW = []
+    word (ZC_StrW_sym x w) = x:word w
+    coeff = word tableW ++ repeat 0
+    times a b = if a==0 || b==0 then 0 else a+b-1
+    form w = foldr applyMatrix identity (word w)
+    identity = [[if i==j then 1 else 0 | j <- [0..5]] | i <- [0..5::Int]]
+    applyMatrix a m =
+      [[maximum (zipWith times row col) | col <- transpose m]
+        | i <- [0..4], let row = take 6 (drop (30*fromIntegral a+6*i) coeff)] ++ [last m]
+    remove ZC_SystemR_done = Just ZC_SystemR_done
+    remove (ZC_SystemR_add l r rs) =
+      let left = mirror l
+          right = mirror r
+          x = form left
+          y = form right
+          strict = last (head x)>0 && and (zipWith (\a b -> b==0 || a>b) (head x) (head y))
+      in if not (and (zipWith (>=) (concat x) (concat y))) then Nothing
+         else case (word left,word right) of
+           (0:u,0:v) | 0 `notElem` (u++v) && strict -> remove rs
+           (u,v) | 0 `notElem` (u++v) -> ZC_SystemR_add left right <$> remove rs
+           _ -> Nothing
 replay rules (ZC_PlanW_cube rev t rest) = maybe False (\rs -> replay rs rest) (remove rules)
   where
     orient = if rev then mirror else id
@@ -208,6 +232,7 @@ readPlan s =
   let (stage,more) = break (==';') s
       next = if null more then ZC_PlanW_finish else readPlan (drop 1 more)
   in case words stage of
+    ["J",token] -> ZC_PlanW_arctic (wordOf token) next
     flag:tokens | flag `elem` ["R","F"] -> ZC_PlanW_stage (flag=="R") (table tokens) next
     flag:tokens | flag `elem` ["C","B"] -> ZC_PlanW_cube (flag=="B") (cubeTable tokens) next
     flag:tokens | flag `elem` ["G","H"] && null more -> ZC_PlanW_graph (flag=="H") (table tokens)

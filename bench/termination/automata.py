@@ -105,11 +105,15 @@ def windows(rs,k,b,n,rev):
         return build(rs,n,b,[i%m for i in range(m*n)],costs,rev)
 
 
-def prefixes(rs,n,b,rev,memory=0):
+def prefixes(rs,n,b,rev,memory=0,*,factors=False):
     states=sorted({()}|{l[:i] for l,r in rs for i in range(len(l))})
-    if memory:
+    if factors:
+        # Track the longest suffix occurring anywhere on either side.
+        states=sorted({()} | {w[j:i] for pair in rs for w in pair
+                              for i in range(1,len(w)+1) for j in range(i)})
+    elif memory:
         states=list(product(range(n),repeat=memory))
-    if len(states)>(150 if memory else 30):
+    if len(states)>(240 if factors else 150 if memory else 30):
         return None
     ids={p:i for i,p in enumerate(states)}
     def nxt(p,a):
@@ -124,7 +128,7 @@ def prefixes(rs,n,b,rev,memory=0):
         return it,i
     cost=z3.RealVector("prefix",len(states)*n)
     s=z3.SolverFor("QF_LRA")
-    s.set(rlimit=1200000 if memory else 250000)
+    s.set(rlimit=2000000 if factors else 1200000 if memory else 250000)
     s.add([c>=0 for c in cost])
     g={}
     def gap(i,j):
@@ -143,7 +147,7 @@ def prefixes(rs,n,b,rev,memory=0):
             s.add(sum(d*cost[h] for h,d in x.items() if d)>=1+b**len(r)*gap(u,v))
     done=set()
     while set(g)-done:
-        if len(g)>500:
+        if len(g)>(3000 if factors else 500):
             return None
         for i,j in sorted(set(g)-done):
             s.add(g[i,j]>=0)

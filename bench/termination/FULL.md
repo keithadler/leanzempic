@@ -2,7 +2,63 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Nine-family search
+## Wenzel_16 and Yolcu_21
+
+**641 of 1,658 systems certified (38.66%).** We retained all 640 previous
+verdicts and certified termination for Yolcu_21/farkas.xml. That gives
+541 termination proofs, 100 nontermination proofs and 1,017 undecided
+systems. All three engines matched the Python reference on every candidate
+mask and separately replayed every exported witness. All 59 regression
+cases passed. The report's original comparison baseline remains 410.
+
+| Family | Previously certified | Now | Undecided |
+|---|---:|---:|---:|
+| Wenzel_16 | 0 | 0 | 226 |
+| Yolcu_21 | 0 | 1 | 8 |
+
+The Wenzel search tracked the longest suffix occurring on either side of
+a rule, trying both reading directions. The bounded constraint search found
+no valid scoring function. This leaves the termination question open for
+these methods.
+
+### How the Farkas certificate works
+
+The first stage adapts [Yolcu's relative proof](https://github.com/emreyolcu/rewriting-collatz/blob/main/proofs/farkas.log).
+[arctic.py](arctic.py) reorders its letter matrices for the XML alphabet.
+A `J` stage reverses the rules and uses five max-plus coordinates plus a
+constant coordinate. Each symbol has 30 row-major entries. Zero encodes
+minus infinity and a positive entry encodes its predecessor.
+
+The Lean proof in `Arctic.liftStage` sums the first coordinate of every
+suffix starting at marker 0. All rules must weakly decrease every
+coordinate. For five rules with a single leading marker on each side,
+the marked suffix must decrease strictly in every right context. Earlier
+markers cannot gain score. The nine remaining rules contain no marker.
+For these, the second stage maps letters a and b to x + 1, letters e, f
+and g to 3x + 3, and c and d to the identity. This strictly decreases
+each remaining rule. Replay witness `1497` in `plan` mode to check both
+stages. The marker proof alone does not certify the full system.
+
+### Median checking times in milliseconds
+
+Apple M3, Lean 4.36.0, GHC 9.14.1. Seven measured rounds after one
+warmup, with rotating engine order. The combined time is the median
+of round sums. Discovery, parsing, process startup and Python validation
+are excluded.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 154.76 | 172.31 | 409.31 |
+| Polynomial | 424.75 | 170.02 | 423.00 |
+| Triangular matrix | 187.26 | 130.78 | 337.72 |
+| Dependency pairs | 411.53 | 417.03 | 929.12 |
+| 2D plans | 67.15 | 95.28 | 85.14 |
+| Extended plans | 505.23 | 192.96 | 217.95 |
+| Targeted plans | 184.63 | 73.36 | 92.97 |
+| Loop checks | 6.12 | 0.28 | 0.77 |
+| Combined | 1,967.43 | 1,242.21 | 2,524.64 |
+
+## Previous nine-family search
 
 The baseline certified termination on 410 systems. The new search retained
 every one and found 130 further termination proofs and 100 nontermination
@@ -218,15 +274,16 @@ python3 -B bench/termination/full_tests.py
 git clone --filter=blob:none --sparse https://github.com/TermCOMP/TPDB.git build/TPDB
 git -C build/TPDB checkout bf19a3c906ac76a49251779e41c3adf144caa16c
 git -C build/TPDB sparse-checkout set SRS_Standard
-python3 -B bench/termination/full.py
+cp bench/termination/recorded/*.txt build/termination/full/
+python3 -B bench/termination/full.py --replay
 python3 -B bench/termination/witnesses.py
 python3 -B bench/termination/summarize.py
 python3 -B bench/termination/report.py
 ```
 
-With the recorded proposal files in place, use
-`python3 -B bench/termination/full.py --replay` instead of the full search
-command to benchmark those exact candidates. Use the same XML checkout.
+The recorded proposals are aligned by sorted XML path, one line per system.
+The reference and all three engines check them again. To search from scratch
+instead, omit the copy step and remove `--replay`.
 Regenerating can change the proposals across solver versions and platforms.
 The last four steps write results and replayable certificates under
 `build/termination/full/`. In `results.csv`, bit k of the hexadecimal mask
