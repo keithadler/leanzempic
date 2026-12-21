@@ -7,12 +7,28 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 * License: Apache-2.0, public
 * Status: pre-release (`v0.1.0-rc3` is the latest tag), single maintainer
 * Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.36.0
-  and GHC 9.14.1 only (Lean 4.29.1 until 2026-11-20; the benchmark numbers below were measured there). CI runs the test suite on both, with a 52-program subset of the garden.
-* Honest one-line summary: up to 9x faster than Lean's C backend on numeric, `Int`, `Float`, record and
-  fused-list code; with the recommended settings, between level and 3x slower on lists, tuples,
-  strings and hash maps (up to 4x slower with defaults); between 1.3x faster and 5.1x slower on arrays (loops that
-  update an unshared array in place are level or faster; the library `Array.map` and `filter`, and a shared array
-  mutated in a loop, are what is left). See [Benchmarks](#benchmarks) for every number, including the losses.
+  and GHC 9.14.1. CI runs the 52-program garden subset on both platforms.
+
+### Checking termination on real competition problems
+
+On all **1,658 TPDB standard string rewriting systems**, native Lean, Leanzempic and
+handwritten Haskell agreed with the independent reference. The checker certified
+**540 terminating systems and 100 nonterminating systems**. The other 1,018 remain open
+under these methods.
+
+| Median time for eight checking workloads | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Apple M3, seven rounds after warmup | 1,937.42 ms | 1,206.27 ms | 2,509.15 ms |
+
+These timings exclude certificate discovery, parsing and startup.
+[Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).
+
+### Compiler benchmarks
+
+With the recommended settings on Lean 4.36.0 and GHC 9.14.1, generated Haskell
+was faster on 10 workloads, within 6% on two, and slower on nine. Integer arithmetic
+ran 6.2× faster and the fused list pipeline ran 5.0× faster. Shared-array insertion
+sort took 4.2× as long. [See the measurements and methodology](#benchmarks).
 
 ![Run time of the Haskell output relative to compiled Lean, with default settings and with list fusion on and -A256m -O1g](docs/bench-chart.png)
 
@@ -553,17 +569,22 @@ box, so an unused thunk is not forced.
 
 ## Benchmarks
 
-Apple M3, Lean 4.29.1 (C backend, as built by `lake`), GHC 9.14.1 `-O2`. These numbers were measured before the
-move to Lean 4.36.0 and have not been re-measured on it; the test suite, not the timings, was rerun. The tables below use
-`-A128m` (a larger allocation area for the garbage collector) and no fusion; the chart also shows the
-recommended settings (fusion on, `-A256m -O1g`). Best of 3 wall-clock runs. Numbers are rounded; the full logs, with heap figures, the failed first attempts and how to
-reproduce each, are in [`BENCH.md`](BENCH.md). Every row prints the same value as Lean.
+The [current chart](#compiler-benchmarks) compares Lean 4.36.0 with GHC 9.14.1 on an Apple M3.
+Each bar shows Haskell wall time divided by native Lean wall time. The chart uses the best
+of three runs and the faster native baseline across configurations. The AES workload
+uses a single Haskell configuration for both bars. Results within 6% of parity are labeled level.
 
-![Run time of the Haskell output relative to compiled Lean, with default settings and with list fusion on and -A256m -O1g](docs/bench-chart.png)
+[Raw measurements](docs/chart-data.json) · [Chart generator](docs/make_chart.py) ·
+[Termination benchmark](bench/termination/FULL.md)
 
-The chart is drawn by `docs/make_chart.py` from `docs/chart-data.json`. Each row is the Haskell
-output's run time divided by compiled Lean's, with default settings and with the recommended ones
-(list fusion on, `-A256m -O1g`).
+Run `python3 docs/refresh_chart.py` from the repository root to rebuild, check the answers
+and redraw all 21 workloads. The refresh requires `rsvg-convert`.
+
+### Historical measurements on Lean 4.29.1
+
+The following tables preserve the earlier measurements with default settings
+(`-A128m`, no fusion) unless otherwise indicated. [BENCH.md](BENCH.md) records
+the optimization history and allocation measurements.
 
 ### Where leanzempic is faster
 
@@ -609,12 +630,9 @@ The record and multi-variable loops allocate 61 KB in total: the state lives in 
 
 Reading these honestly:
 
-* Arrays are slower only where a loop cannot resolve its buffer once. The ownership analysis took them from 3x to
-  10x slower down to about 1x, and hoisting the buffer of a loop that updates an unshared unboxed array in place
-  (see [Hoisted buffers](#hoisted-buffers)) made the sieve and the reversal faster than Lean's. What is left: the
-  library `filter`, `zip`, `append`, `extract` and `reverse` (`array_funcs` is 1.9x Lean's instructions, and the chart's 2.3x
-  was measured before `map` and read-only loops were hoisted), loops that push or pop (1.1x), and a shared array mutated in a loop (2.9x in the chart, on an 8 ms native run that is mostly
-  start-up for the Haskell program too), where the persistent fallback runs.
+* Array performance depends on whether a loop can reuse its buffer. The
+  [hoisted buffer optimization](#hoisted-buffers) helps unshared arrays. Updates to
+  shared arrays can still require copying to preserve the original value.
 * Allocation-heavy code (trees, lists of pairs) is where GHC's copying collector and Lean's
   in-place reuse differ most.
 * Compile time was not optimized or compared with Lean's. GHC `-O2` on generated modules is

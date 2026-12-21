@@ -1,178 +1,180 @@
 {
  "meta": {
-  "commit": "308a5b8",
-  "date": "2026-10-30",
+  "commit": "2bad269",
+  "date": "2026-12-21",
   "machine": "Apple M3",
-  "dirty": false
+  "dirty": true,
+  "lean": "4.36.0",
+  "ghc": "9.14.1"
  },
  "rows": [
   {
    "label": "Float loop",
-   "native_s": 0.43,
-   "default_s": 0.033,
-   "tuned_s": 0.034,
-   "default": 0.077,
-   "tuned": 0.079
+   "native_s": 0.233,
+   "default_s": 0.22,
+   "tuned_s": 0.21,
+   "default": 0.944,
+   "tuned": 0.901
   },
   {
    "label": "Int arithmetic",
-   "native_s": 1.098,
-   "default_s": 0.258,
-   "tuned_s": 0.169,
-   "default": 0.235,
-   "tuned": 0.154
+   "native_s": 1.086,
+   "default_s": 0.257,
+   "tuned_s": 0.174,
+   "default": 0.237,
+   "tuned": 0.16
   },
   {
    "label": "Tree map and sum",
-   "native_s": 2.27,
-   "default_s": 1.054,
-   "tuned_s": 0.966,
-   "default": 0.464,
-   "tuned": 0.426
+   "native_s": 2.397,
+   "default_s": 1.059,
+   "tuned_s": 0.989,
+   "default": 0.442,
+   "tuned": 0.413
   },
   {
    "label": "Record update loop",
-   "native_s": 0.099,
-   "default_s": 0.096,
-   "tuned_s": 0.05,
-   "default": 0.97,
-   "tuned": 0.505
+   "native_s": 0.076,
+   "default_s": 0.097,
+   "tuned_s": 0.049,
+   "default": 1.276,
+   "tuned": 0.645
   },
   {
    "label": "List merge sort",
-   "native_s": 0.077,
-   "default_s": 0.083,
-   "tuned_s": 0.123,
-   "default": 1.078,
-   "tuned": 1.597
+   "native_s": 0.075,
+   "default_s": 0.093,
+   "tuned_s": 0.124,
+   "default": 1.24,
+   "tuned": 1.653
   },
   {
    "label": "HashMap inserts",
-   "native_s": 0.072,
-   "default_s": 0.206,
-   "tuned_s": 0.098,
-   "default": 2.861,
-   "tuned": 1.361
+   "native_s": 0.066,
+   "default_s": 0.211,
+   "tuned_s": 0.112,
+   "default": 3.197,
+   "tuned": 1.697
   },
   {
    "label": "String iteration",
-   "native_s": 0.089,
-   "default_s": 0.334,
-   "tuned_s": 0.134,
-   "default": 3.753,
-   "tuned": 1.506
+   "native_s": 0.087,
+   "default_s": 0.209,
+   "tuned_s": 0.124,
+   "default": 2.402,
+   "tuned": 1.425
   },
   {
    "label": "List functions",
-   "native_s": 0.058,
-   "default_s": 0.095,
-   "tuned_s": 0.071,
-   "default": 1.638,
-   "tuned": 1.224
+   "native_s": 0.05,
+   "default_s": 0.096,
+   "tuned_s": 0.077,
+   "default": 1.92,
+   "tuned": 1.54
   },
   {
    "label": "Array map/filter/fold",
-   "native_s": 0.045,
+   "native_s": 0.044,
    "default_s": 0.084,
-   "tuned_s": 0.085,
-   "default": 1.867,
-   "tuned": 1.889
+   "tuned_s": 0.09,
+   "default": 1.909,
+   "tuned": 2.045
   },
   {
    "label": "Shared array, insertion sort",
-   "native_s": 0.008,
-   "default_s": 0.02,
-   "tuned_s": 0.041,
-   "default": 2.5,
-   "tuned": 5.125
+   "native_s": 0.009,
+   "default_s": 0.019,
+   "tuned_s": 0.038,
+   "default": 2.111,
+   "tuned": 4.222
   },
   {
    "label": "List of UInt8, hashed",
-   "native_s": 0.051,
-   "default_s": 0.146,
-   "tuned_s": 0.048,
-   "default": 2.863,
-   "tuned": 0.941
+   "native_s": 0.043,
+   "default_s": 0.204,
+   "tuned_s": 0.05,
+   "default": 4.744,
+   "tuned": 1.163
   },
   {
    "label": "Tuple-state fold",
-   "native_s": 0.095,
-   "default_s": 0.095,
-   "tuned_s": 0.058,
-   "default": 1.0,
-   "tuned": 0.611
+   "native_s": 0.088,
+   "default_s": 0.097,
+   "tuned_s": 0.059,
+   "default": 1.102,
+   "tuned": 0.67
   },
   {
    "label": "Option chain",
-   "native_s": 0.121,
-   "default_s": 0.098,
+   "native_s": 0.099,
+   "default_s": 0.097,
    "tuned_s": 0.034,
-   "default": 0.81,
-   "tuned": 0.281
+   "default": 0.98,
+   "tuned": 0.343
   },
   {
    "label": "Nat sum loop",
-   "native_s": 0.4552030563354492,
-   "default_s": 0.18613505363464355,
-   "tuned_s": 0.18906712532043457,
-   "default": 0.409,
-   "tuned": 0.415
+   "native_s": 0.4859488010406494,
+   "default_s": 0.18380427360534668,
+   "tuned_s": 0.18633580207824707,
+   "default": 0.378,
+   "tuned": 0.383
   },
   {
    "label": "Fused list pipeline",
-   "native_s": 0.34694814682006836,
-   "default_s": 0.049397945404052734,
-   "tuned_s": 0.0664513111114502,
-   "default": 0.142,
-   "tuned": 0.192
+   "native_s": 0.3151707649230957,
+   "default_s": 0.060485124588012695,
+   "tuned_s": 0.06375503540039062,
+   "default": 0.192,
+   "tuned": 0.202
   },
   {
    "label": "Sieve (Bool array)",
-   "native_s": 0.10143518447875977,
-   "default_s": 0.08588314056396484,
-   "tuned_s": 0.09242010116577148,
-   "default": 0.847,
-   "tuned": 0.911
+   "native_s": 0.11696815490722656,
+   "default_s": 0.09824991226196289,
+   "tuned_s": 0.09885597229003906,
+   "default": 0.84,
+   "tuned": 0.845
   },
   {
    "label": "Prefix sums (Nat array)",
-   "native_s": 0.08032584190368652,
-   "default_s": 0.10000991821289062,
-   "tuned_s": 0.1039729118347168,
-   "default": 1.245,
-   "tuned": 1.294
+   "native_s": 0.08597397804260254,
+   "default_s": 0.08679032325744629,
+   "tuned_s": 0.10178995132446289,
+   "default": 1.009,
+   "tuned": 1.184
   },
   {
    "label": "Array map and fold",
-   "native_s": 0.04960799217224121,
-   "default_s": 0.0363619327545166,
-   "tuned_s": 0.03927206993103027,
-   "default": 0.733,
-   "tuned": 0.792
+   "native_s": 0.04546713829040527,
+   "default_s": 0.033761024475097656,
+   "tuned_s": 0.03665614128112793,
+   "default": 0.743,
+   "tuned": 0.806
   },
   {
    "label": "Reverse by swaps",
-   "native_s": 0.0482330322265625,
-   "default_s": 0.03628396987915039,
-   "tuned_s": 0.03818869590759277,
-   "default": 0.752,
-   "tuned": 0.792
+   "native_s": 0.04534006118774414,
+   "default_s": 0.03420090675354004,
+   "tuned_s": 0.04741692543029785,
+   "default": 0.754,
+   "tuned": 1.046
   },
   {
    "label": "Push and pop stack",
-   "native_s": 0.08028817176818848,
-   "default_s": 0.08435201644897461,
-   "tuned_s": 0.09646177291870117,
-   "default": 1.051,
-   "tuned": 1.201
+   "native_s": 0.04992508888244629,
+   "default_s": 0.04711198806762695,
+   "tuned_s": 0.048690080642700195,
+   "default": 0.944,
+   "tuned": 0.975
   },
   {
    "label": "Proved AES-256",
-   "native_s": 2.49,
-   "default_s": 4.81,
-   "tuned_s": 4.81,
-   "default": 1.932,
-   "tuned": 1.932
+   "native_s": 2.37,
+   "default_s": 5.44,
+   "tuned_s": 5.44,
+   "default": 2.295,
+   "tuned": 2.295
   }
  ]
 }

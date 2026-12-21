@@ -1,5 +1,9 @@
 # Checking string rewrite termination
 
+For the full 1,658-system experiment see [the benchmark and replay guide](FULL.md).
+
+## Minimal example
+
 A small, standalone experiment inspired by [CeTA](https://isafor-ceta.uibk.ac.at/).
 A solver proposes a natural number for each of three symbols. The checker
 accepts only if replacing a left side by its right side **strictly decreases**

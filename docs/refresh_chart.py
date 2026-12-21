@@ -97,7 +97,9 @@ def main():
     rows.append({"label": "Proved AES-256", "native_s": nat, "default_s": hs, "tuned_s": hs,
                  "default": round(hs / nat, 3), "tuned": round(hs / nat, 3)})
     meta = {"commit": run("git rev-parse --short HEAD").strip(), "date": datetime.date.today().isoformat(),
-            "machine": "Apple M3", "dirty": bool(run("git status --porcelain").strip())}
+            "machine": (subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip() if sys.platform == "darwin" else "") or os.uname().machine,
+            "lean": run("lean --version").split("version ")[1].split(",")[0],
+            "ghc": run("ghc --numeric-version").strip(), "dirty": bool(run("git status --porcelain").strip())}
     old = {}
     try: old = {r["label"]: r for r in json.load(open("docs/chart-data.json")).get("rows", [])}
     except Exception: pass
