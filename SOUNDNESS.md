@@ -36,8 +36,13 @@ is dead afterwards.
 Across functions, a parameter is `own` only if **every** call site passes an owned, dead value
 (summaries are met over all call sites). Roots (called from outside), functions used as values and
 partial applications get `top` parameters. Join-point parameters work the same way over all jumps.
-The fixpoint starts optimistic and the final pass is the one whose decisions are used, so the result
-is consistent with the final summaries.
+A join point also takes its free variables as implicit arguments, in stable name order. Each
+incoming jump supplies the ownership still available at that jump. If a captured variable is
+also an explicit argument, both slots lose ownership. An intervening store in a constructor
+also invalidates the capture. The tests `captureAlias` and `captureStored` exercise these two
+cases. The stack benchmark exercises an unaliased capture across a read.
+Only decisions from a stable pass are used. If the iteration budget expires while summaries
+are changing, the analysis returns no in-place updates and no lazy-copy sites.
 
 ## Defence in depth
 
@@ -371,7 +376,7 @@ at n = 2e6). `arrUSetBUW` therefore decides in line whether the write was done a
 
 * Tracking of nested constructor cells stops at depth 12; beyond that an array is treated as shared.
 * Two arrays built by the same expression are one array after Lean's CSE and are never updated in place.
-* A fork inside a loop body makes the loop-carried array shared for the whole loop.
+* A fork where any predecessor loses ownership can make the loop-carried array shared for the whole loop.
 * Some read patterns (for example `getD` combined with a size test in the same loop body) make one
   update persistent that could have been in place.
 

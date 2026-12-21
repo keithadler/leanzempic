@@ -1,0 +1,3 @@
+5 2 1 1 a>bb b>c c>
+4 2 1 1 a>bb b>c c>
+5 2 1 1 a>b b>a

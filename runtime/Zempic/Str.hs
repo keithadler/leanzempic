@@ -10,7 +10,7 @@
 -- Buffer layout: an 8-byte count of how many data bytes any version has written, then the data.
 -- Keeping the count in the buffer, not in a separate mutable cell, keeps appends allocation-light.
 module Zempic.Str
-  ( Str, sFromText, sFromIntegral, sToText, sBytes, sChars, sAppend, sPush, sEq, sLt, sLe
+  ( Str, sFromText, sFromIntegral, sAppendIntegral, sToText, sBytes, sChars, sAppend, sPush, sEq, sLt, sLe
   , sByteAt, sCharAt, sCharWidthAt, sExtract, sPushn, sPushByte, sSetByte, sPrev, sHash, sMemEq
   ) where
 
@@ -68,16 +68,28 @@ sFromIntegral n0 = do
   let digits = countDigits n0 :: Int
   buf@(Buf fp _) <- newBuf digits
   unsafeWithForeignPtr fp $ \p -> do
-    let go i n
-          | i < 0 = return ()
-          | otherwise = do
-              let (q, r) = n `quotRem` 10
-              pokeByteOff p (hdr + i) (fromIntegral r + 48 :: Word8)
-              go (i - 1) q
-    go (digits - 1) n0
+    writeDigits (p `plusPtr` hdr) digits n0
     poke (castPtr p :: Ptr Int) digits
   return (Str buf digits digits)
 {-# INLINABLE sFromIntegral #-}
+
+-- | Write a non-negative number straight into the destination version.
+sAppendIntegral :: Integral a => Str -> a -> IO Str
+sAppendIntegral s n =
+  let digits = countDigits n
+  in appendWith s digits digits (\dst -> writeDigits dst digits n)
+{-# INLINABLE sAppendIntegral #-}
+
+writeDigits :: Integral a => Ptr Word8 -> Int -> a -> IO ()
+writeDigits dst digits = go (digits - 1)
+  where
+    go i n
+      | i < 0 = return ()
+      | otherwise = do
+          let (q, r) = n `quotRem` 10
+          pokeByteOff dst i (fromIntegral r + 48 :: Word8)
+          go (i - 1) q
+{-# INLINE writeDigits #-}
 
 countDigits :: Integral a => a -> Int
 countDigits n = if n < 10 then 1 else 1 + countDigits (n `quot` 10)

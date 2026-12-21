@@ -278,6 +278,10 @@ strOfList :: [Any] -> Any
 strOfList cs = strIO (zo <$> sFromText (T.pack (map (\\c -> chr (fromIntegral (zu c :: Word32))) cs)))
 {-# NOINLINE strOfList #-}
 
+strAppendNat :: Any -> ZNat -> Any
+strAppendNat a !n = strIO (zo <$> sAppendIntegral (zu a) n)
+{-# NOINLINE strAppendNat #-}
+
 natRepr :: ZNat -> Any
 natRepr n = strIO (zo <$> sFromIntegral n)
 {-# NOINLINE natRepr #-}
@@ -511,6 +515,11 @@ def narrow_funcs():
             f"arrSwapU{n}H b _ !a !i !j = hSwap b a (arrIx i) (arrIx j)", f"{{-# INLINE arrSwapU{n}H #-}}", "",
             f"arrSwapPU{n}H :: HB {h} -> Any -> Any -> ZNat -> ZNat -> Any -> Any -> Any",
             f"arrSwapPU{n}H b _ !a !i !j _ _ = hSwap b a (arrIx i) (arrIx j)", f"{{-# INLINE arrSwapPU{n}H #-}}", ""]
+    # Hoisted Word writes through an Array.map view share the typed implementation.
+    i = out.index("arrSwapUWH :: HB Word -> Any -> Any -> ZNat -> ZNat -> Any")
+    out[i:i] = ["arrUSetBUWH :: HB Word -> Any -> Any -> Word -> Word -> Any -> Any",
+                "arrUSetBUWH b _ !a !i !v _ = hSet b a (fromIntegral i) v",
+                "{-# INLINE arrUSetBUWH #-}", ""]
     # A Bool array keeps one byte per element and hands its elements over boxed, as the ordinary operations do.
     out += BOOL_HOISTED
     for n in ["8", "16", "32", "64", "W"]:
@@ -536,6 +545,13 @@ def nat_region(exact):
         out += [f"{s}OfNatLT :: ZNat -> Any -> {h}", f"{s}OfNatLT n _ = fromIntegral n",
                 f"{{-# INLINE {s}OfNatLT #-}}"]
     out += [l.replace('@@ARRIX@@', 'arrIdx i' if exact else 'fromIntegral i') for l in ARRAY_FUNCS]
+    if not exact:
+        # Word.hs enables unboxed tuples for the map write fast path.
+        i = out.index("arrUSetBUW :: Any -> Any -> Word -> Word -> Any -> Any")
+        out[i+1:i+3] = ["arrUSetBUW _ !a !i !v _ = case runRW# (aSetUWBF (zu a) (fromIntegral i) v) of",
+                        "  (# _, 1# #) -> a",
+                        "  _ -> arrIO (zo <$> aSetUWB (zu a) (fromIntegral i) v)",
+                        "{-# INLINE arrUSetBUW #-}"]
     out += narrow_funcs()
     out += STRING_FUNCS
     out += EXTRA_FUNCS

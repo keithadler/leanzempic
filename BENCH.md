@@ -1132,3 +1132,51 @@ Garden, 23 programs, 3 runs each, instructions retired (the four combinations, `
 Reproduce: `python3 bench/realworld/rts.py 3 all rec=@/recommended/m 'low=@/recommended/m::-A64m'`.
 The garden half used `GARDEN_FUSE=0/1 python3 garden/run.py`, then the generated `Out.hs` compiled with
 `ghc -O2 -rtsopts` and run with `+RTS` options under `/usr/bin/time -l`.
+
+## Array ownership and decimal append (Lean 4.36.0, GHC 9.14.1, Apple silicon)
+
+Local measurements against 619064d. GHC -O2, default RTS, median elapsed milliseconds
+including process startup over seven runs after a warm-up, alternating order. Each row
+compares the same inputs and checks stdout. Other builds were active during some samples.
+These are workload measurements, with differences of a few percent best treated as noise.
+
+| Workload | Input | Before | After | Native Lean |
+|---|---:|---:|---:|---:|
+| Sieve | 4M | 76.38 | 68.48 | 104.17 |
+| Prefix sum | 4M | 44.40 | 44.10 | 44.19 |
+| Map/fold | 4M | 32.16 | 30.96 | 55.72 |
+| Reverse | 4M | 44.21 | 43.90 | 65.65 |
+| Push/pop stack | 4M | 68.73 | 32.39 | 46.52 |
+| Decimal append | 1.5M | 122.15 | 73.63 | 99.90 |
+| Runtime Word fill | 10M | 44.74 | 19.68 | — |
+| Runtime array-to-list | 1.5M | 82.37 | 67.81 | — |
+
+The stack loop now keeps ownership across its branch join. Heap allocation fell from
+487.7 MB to 129.6 MB. Inlining pop and giving the array a concrete tuple field type
+in an experimental build did not reduce it further. Building decimal strings dropped
+from 477.2 MB to 153.4 MB allocated. The runtime shared-append test dropped from
+403.8 MB to 269.6 MB allocated. The one-million-element list snapshot allocated
+48.1 MB versus 64.7 MB, though sampled peak residency rose from 35.3 MB to 41.4 MB.
+
+To reproduce, build in separate checkouts for each revision. Copy the two runtime
+benchmark drivers into the baseline checkout as well. Rebuild the generated Haskell
+for each version. Run native Lean with the same numerical arguments as ArraysMain
+and StringsMain. Add +RTS -s to GHC executables to check allocation separately.
+
+```sh
+lake build arrays strings
+for driver in ArraysMain StringsMain SharedPush ArrayBulk; do
+  ghc -O2 -rtsopts -iruntime -ibuild -outputdir "build/obj-$driver" "bench/$driver.hs" -o "build/$driver"
+done
+for i in 0 1 2 3 4; do
+  build/ArraysMain 4000000 "$i"
+  .lake/build/bin/arrays 4000000 "$i"
+done
+build/StringsMain 1500000 1
+.lake/build/bin/strings 1500000 1
+build/SharedPush +RTS -s
+build/ArrayBulk fill 10000000
+build/ArrayBulk list 1500000
+```
+
+[Termination certificate checker](bench/termination/README.md) compares a proved Lean checker, its generated Haskell and a handwritten Haskell implementation.

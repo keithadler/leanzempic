@@ -1377,6 +1377,18 @@ mutual
 partial def hsCode (c : Code .pure) (ind : Nat) (ret : String) : EmitM String := do
   match c with
   | .let d k =>
+    -- A decimal string consumed immediately by append needs no intermediate
+    -- buffer. Require a single use so no later expression loses its binding.
+    if let .const repr _ #[.fvar n] := d.value then
+      if repr == `Nat.repr || repr == `Nat.reprFast then
+        if let .let dest rest := k then
+          if let .const app _ #[.fvar lhs, .fvar rhs] := dest.value then
+            if (app == `String.append || app == `String.Internal.append) &&
+                rhs == d.fvarId && useCount d.fvarId k == 1 then
+              let call := s!"strAppendNat {← useAs lhs "Any"} {← useAs n "ZNat"}"
+              noteExpr dest.fvarId dest.type
+              let x ← bindT dest.fvarId dest.binderName "Any"
+              return s!"let \{ !{x} = {call} } in\n{pad ind}{← hsCode rest ind ret}"
     -- A placeholder write that the loop overwrites at once (`Array.map`) is skipped: the array passes through.
     let d := match d.value with
       | .const `Array.uset _ #[_, .fvar a, .fvar i, _, _] =>

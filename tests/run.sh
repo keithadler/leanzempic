@@ -66,12 +66,17 @@ done
 for n in 10 1000 20000; do
   eq "$(.lake/build/bin/arrays2 $n)" "$(build/Arrays2Main $n)" || { echo "FAIL arrays2 n=$n"; exit 1; }
 done
+# A last-use array captured by the stack loop's join point should stay unique.
+grep -q 'arrPopU ' build/Arrays/Fast.hs || { echo "FAIL lost stack ownership"; exit 1; }
 echo "ok arrays (persistent Baker arrays match Lean)"
 
 # Strings: push, append, decimals, comparison, list conversion, non-ASCII byte sizes.
 ghc_ bench StringsMain StringsMain.hs
 for n in 10 1000 20000; do
   eq "$(.lake/build/bin/strings $n)" "$(build/StringsMain $n)" || { echo "FAIL strings n=$n"; exit 1; }
+done
+for mode in Fast Exact; do
+  grep -q 'strAppendNat ' "build/Strings/$mode.hs" || { echo "FAIL decimal append $mode"; exit 1; }
 done
 echo "ok strings (shared UTF-8 buffer matches Lean, incl. non-ASCII)"
 

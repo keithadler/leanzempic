@@ -29,7 +29,7 @@ module Zempic.Arr
 
 import Data.Array.Base (MArray, STUArray (..), getNumElements, unsafeRead, unsafeWrite)
 import System.IO.Unsafe (unsafeDupablePerformIO)
-import Data.Array.IO (IOArray, IOUArray, newArray)
+import Data.Array.IO (IOArray, IOUArray, newArray, newArray_)
 import Data.Array.IO.Internals (IOArray (..), IOUArray (..))
 import GHC.Arr (STArray (..))
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -90,14 +90,19 @@ bufNew kind n = case kind of
 -- | A buffer of @n@ slots all holding the element @x@.
 bufNewFilled :: Int -> Int -> Any -> IO Buf
 bufNewFilled kind n x
-  | kind == 0 = BBox <$> newArray (0, max 0 (n - 1)) x
-  | otherwise = do
-      b <- bufNew kind n
-      let go :: Int -> IO ()
-          go !k | k >= n = return ()
-                | otherwise = bufWrite b k x >> go (k + 1)
-      go 0
-      return b
+  | kind == 0 = BBox <$> newArray bounds x
+  -- Empty arrays must not force the fill value. The erased placeholder
+  -- leaves a raw slot zeroed, just as it does in bufWrite.
+  | n <= 0 || isUnit x = bufNew kind n
+  | otherwise = case kind of
+      1 -> B8 <$> newArray bounds (unsafeCoerce x)
+      2 -> B16 <$> newArray bounds (unsafeCoerce x)
+      3 -> B32 <$> newArray bounds (unsafeCoerce x)
+      4 -> B64 <$> newArray bounds (unsafeCoerce x)
+      5 -> BW <$> newArray bounds (unsafeCoerce x)
+      6 -> BBool <$> newArray bounds (if (unsafeCoerce x :: Bool) then 1 else 0)
+      _ -> BBox <$> newArray bounds x
+  where bounds = (0, max 0 (n - 1))
 
 bufCap :: Buf -> IO Int
 bufCap b = case b of
@@ -224,17 +229,7 @@ rerootN arr = do
   node <- readIORef (aRef arr)
   case node of
     Direct _ _ -> return node
-    Lazy src -> do
-      -- Copy now. A chain of lazy handles is cut to its end first, so there is one copy, not several.
-      end <- lazyEnd src
-      nn <- rerootN end
-      case nn of
-        Direct buf _ -> do
-          b' <- bufClone buf (aLen end)
-          let d = Direct b' 0
-          writeIORef (aRef arr) d
-          return d
-        _ -> error "rerootN"
+    Lazy src -> materialize False arr src
     Diff op next -> do
       nn <- rerootN next
       case nn of
@@ -278,6 +273,21 @@ aShare :: Arr -> IO Arr
 aShare src = do
   end <- lazyEnd src
   Arr (aLen end) <$> newIORef (Lazy end)
+
+-- | Detach a lazy handle on first write. If that write appends to a full
+-- buffer, copy directly into the grown allocation. The source may be an
+-- older version, so reroot it before reading its live prefix.
+materialize :: Bool -> Arr -> Arr -> IO Node
+materialize growing arr src = do
+  end <- lazyEnd src
+  buf <- reroot end
+  cap <- bufCap buf
+  let n = aLen end
+      capacity = if growing && n >= cap then max 4 (2 * cap) else cap
+  fresh <- bufGrow buf n capacity
+  let node = Direct fresh 0
+  writeIORef (aRef arr) node
+  return node
 
 -- | How many undo records a buffer may carry before the next write copies it.
 chainLimit :: Int -> Int
@@ -328,7 +338,10 @@ aSet !arr !i v
 
 aPush :: Arr -> Any -> IO Arr
 aPush arr v = do
-  nd <- rerootN arr
+  node <- pushNode arr
+  nd <- case node of
+    Diff _ _ -> rerootN arr
+    _ -> return node
   case nd of
     Direct buf c -> do
       cap <- bufCap buf
@@ -392,7 +405,14 @@ aToList arr = do
     Lazy src -> aToList src
     _ -> do
       buf <- reroot arr
-      mapM (bufRead buf) [0 .. aLen arr - 1]
+      -- Snapshot eagerly before a later write can reroot this version.
+      -- Reading backwards builds the result in order with constant stack.
+      let collect !i !xs
+            | i < 0 = return xs
+            | otherwise = do
+                x <- bufRead buf i
+                collect (i - 1) (x : xs)
+      collect (aLen arr - 1) []
 
 aFromListK :: Int -> [Any] -> IO Arr
 aFromListK kind xs = do
@@ -422,6 +442,14 @@ ownNode arr = do
     Lazy _ -> rerootN arr
     _ -> return node
 
+-- | Like ownNode, reserving space for the pending element on detach.
+pushNode :: Arr -> IO Node
+pushNode arr = do
+  node <- readIORef (aRef arr)
+  case node of
+    Lazy src -> materialize True arr src
+    _ -> return node
+
 aSetU :: Arr -> Int -> Any -> IO Arr
 aSetU !arr !i v
   | i < 0 || i >= aLen arr = return arr
@@ -433,7 +461,7 @@ aSetU !arr !i v
 
 aPushU :: Arr -> Any -> IO Arr
 aPushU arr v = do
-  node <- ownNode arr
+  node <- pushNode arr
   case node of
     Diff _ _ -> aPush arr v
     Direct _ c | c < 0 -> aPush arr v
@@ -494,15 +522,14 @@ aDeopt arr = do
 -- | The array @[0, 1 .. n-1]@ in a `Word` buffer, filled in one pass.
 aRangeW :: Int -> IO Arr
 aRangeW n = do
-  buf <- bufNew 5 (max 4 n)
-  case buf of
-    BW a -> do
-      let go :: Int -> IO ()
-          go !k | k >= n = return ()
-                | otherwise = unsafeWrite a k (fromIntegral k) >> go (k + 1)
-      go 0
-    _ -> return ()
-  Arr (max 0 n) <$> newIORef (Direct buf 0)
+  -- Every live slot is initialized by the loop. Keep spare slots zeroed
+  -- on small arrays, where capacity exceeds the number of elements.
+  a <- if n < 4 then newArray (0, 3) 0 else newArray_ (0, n - 1)
+  let go :: Int -> IO ()
+      go !k | k >= n = return ()
+            | otherwise = unsafeWrite a k (fromIntegral k) >> go (k + 1)
+  go 0
+  Arr (max 0 n) <$> newIORef (Direct (BW a) 0)
 
 -- | Read an element as a `Word`.
 bufReadW :: Buf -> Int -> IO Word
@@ -588,7 +615,7 @@ aPushUW arr !v = do
 -- so this one takes it unboxed.
 aPushUWFull :: Arr -> Word -> IO Arr
 aPushUWFull arr !v = do
-  node <- ownNode arr
+  node <- pushNode arr
   case node of
     Diff _ _ -> slowPushW arr v
     Direct _ c | c < 0 -> slowPushW arr v
@@ -1079,7 +1106,7 @@ bufCopy d i s j = case d of
 -- `Array.extract` do for each element). An index out of range is the same error as `aGet`'s.
 aPushFromU :: Arr -> Arr -> Int -> IO Arr
 aPushFromU arr src i = do
-  node <- ownNode arr
+  node <- pushNode arr
   snode <- readIORef (aRef src)
   case (node, snode) of
     (Direct buf c, Direct sbuf _) | c >= 0 && i >= 0 && i < aLen src -> do

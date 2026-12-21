@@ -1,0 +1,414 @@
+# Checking termination on all 1,658 TPDB standard string systems
+
+[Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
+
+## Nine-family search
+
+The baseline certified termination on 410 systems. The new search retained
+every one and found 130 further termination proofs and 100 nontermination
+proofs. Of 1,658 total systems, **540 terminate, 100 admit infinite rewriting
+and 1,018 remain undecided** under these methods. A failed search has no
+implication for termination.
+
+### Previously uncovered families
+
+| Family | Systems | Terminating | Nonterminating | Undecided |
+|---|---:|---:|---:|---:|
+| Gebhardt_06 | 20 | 1 | 7 | 12 |
+| Secret_05_SRS | 16 | 1 | 0 | 15 |
+| Secret_06_SRS | 39 | 2 | 0 | 37 |
+| Waldmann_06_SRS | 19 | 4 | 4 | 11 |
+| Waldmann_07_size11 | 25 | 0 | 3 | 22 |
+| Waldmann_07_size12 | 346 | 1 | 71 | 274 |
+| Waldmann_23 | 7 | 0 | 1 | 6 |
+| Wenzel_16 | 226 | 0 | 0 | 226 |
+| Yolcu_21 | 9 | 0 | 0 | 9 |
+| Total | 707 | 9 | 86 | 612 |
+
+Seven of the nine families have at least one conclusive answer. The largest
+gain was in Waldmann_07_size12 with 72 decisions. Of the 135 new decisions
+elsewhere, 75 are from additional 3D matrix search on ICFP_2010. Overall
+the finite-state scorer added 55 proofs, including all nine positive results
+in the targeted families. These counts assign only one proof source per
+system. The two search directions have disjoint successes.
+
+### All three implementations
+
+Local macOS arm64 run with Lean 4.36.0 and GHC 9.14.1. Median milliseconds
+over seven measured rounds after one warmup, rotating engine order. Totals
+are medians of round sums. All engines matched the independent reference
+on every mask and verdict. All 52 regression cases passed. The offline
+report includes 100 interactive traces covering 1,663 rewrite steps.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 153.70 | 169.51 | 414.26 |
+| Polynomial | 432.54 | 171.57 | 420.57 |
+| Triangular matrix | 183.89 | 127.61 | 332.81 |
+| Dependency pairs | 411.44 | 402.21 | 934.10 |
+| 2D plans | 67.74 | 94.38 | 85.89 |
+| Extended plans | 507.83 | 187.54 | 215.12 |
+| New termination proposals | 168.55 | 57.84 | 92.56 |
+| Loop checks | 6.08 | 0.29 | 0.75 |
+| Combined | 1937.42 | 1206.27 | 2509.15 |
+
+Combined times ranged from 1,892.77 to 2,150.26 ms for native Lean,
+1,189.48 to 1,353.46 ms for Leanzempic, and 2,468.25 to 2,597.48 ms for
+handwritten Haskell. The dependency-pair ranges overlap for native and
+generated code. The loop entries are short relative to clock granularity.
+Timing includes checking and result construction. It excludes input parsing,
+discovery, program startup and the separate Python reference. The results
+are specific to the implementations in this snapshot.
+
+Each of the 640 exported witnesses was also replayed individually on all
+three engines after reimporting its XML rules. To inspect a nontermination
+result, use file ID 1262 and method `loop` for Waldmann_23/4.xml.
+
+### What is verified
+
+[Finite-state scoring](automata.py) remembers preceding symbols. It uses
+Z3 to assign nonnegative integer costs after rational scaling. For a state
+q, letter a and suffix w, the score is the cost of reading a plus a positive
+integer multiplier times the score of w in the next state. Each certificate
+contains an upper bound on the advantage one state can have over another
+on any common suffix. Local transition inequalities prove that bound by
+induction. The checker requires strict decrease in every starting state with
+enough slack to cover the suffix and no reduction of the left multiplier
+below the right multiplier. Thus the decrease survives arbitrary left and
+right contexts. The first heuristic experiment understated a suffix cost.
+Those preliminary candidates were discarded. Only exact checks count.
+
+A score plan uses S for forward rules and T for reversed rules. Both require
+the number of states, alphabet size, multiplier and three comma-separated
+tables in row-major order (next states, costs, and continuation bounds).
+The proof of `Scoring.sound` uses propext and Quot.sound. The new cases of
+`Removal.sound` also check the optional reversal.
+
+[Forward closure search](loops.cpp) and [priority search](priority.cpp)
+extend a partial derivation by matching a rule, including overlaps that
+require additional context. [Binary graph search](cycles.cpp) also checks
+for cycles in the graph of 25-letter words on selected length-preserving
+binary systems. The generator is untrusted. The separate `loop` mode in
+each implementation requires a nonempty sequence, membership of each rule,
+identical surrounding context on both sides of each step, and a final word
+containing the initial word as a contiguous factor. This suffices because
+the same sequence can run again in the surrounding context. Lean proves
+`Loops.sound` from propext, Classical.choice and Quot.sound. Of the 100
+traces, 12 close exactly and 88 return to a larger word. The longest is a
+144-step cycle on Waldmann_23/4.xml.
+
+Each trace encodes the initial word, the final left and right contexts and
+one or more steps separated by semicolons. The four fields of a step are
+the prefix, left side, right side and suffix, separated by slashes.
+In loop mode an output of 1 certifies **nontermination**. A zero rejects
+the proposed witness. The dash marks a missing loop, rejected immediately.
+In the other modes a successful candidate certifies **termination**.
+
+### Reading the results
+
+The two added workloads include one new termination attempt per input
+(a rejecting zero score where there was no proposal) and a separate loop
+check per input (100 submitted traces and 1,558 missing entries).
+These are aggregate checker times, not per-proof latency. Do not infer
+speed of discovery from the checking comparison. For example, the two
+new matrix passes took roughly 12 and 288 seconds, and scoring synthesis
+took roughly 50 seconds before additional searches. These are separate
+measurements, not an end-to-end sum.
+
+The original six methods use the same recorded candidates as the
+410-system benchmark. The inputs are from the pinned competition archive.
+This is a local experiment, not an official competition result.
+
+## Previous extended benchmark results
+
+Coverage rose from 114 to **410 of 1,658 systems** (6.88% to 24.73%).
+All 114 prior proofs remain covered. The remaining 1,248 cases are undecided.
+The 296 new proofs include 258 on ICFP_2010, 22 on Zantema_04, eight on
+Waldmann_19 and eight across three other families. Nine families still
+have no accepted certificates, including Waldmann_07_size12 and Wenzel_16.
+
+Median milliseconds on macOS arm64 with Lean 4.36.0 and GHC 9.14.1.
+The combined row is the median of seven round totals after one warmup.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell | Systems certified |
+|---|---:|---:|---:|---:|
+| Additive | 153.52 | 167.59 | 405.73 | 2 |
+| Polynomial | 414.98 | 168.65 | 420.15 | 18 |
+| Triangular matrix | 184.27 | 126.65 | 334.53 | 7 |
+| Dependency pairs | 408.20 | 412.04 | 928.12 | 11 |
+| Prior plans | 67.92 | 95.19 | 85.34 | 113 |
+| Extended plans | 498.75 | 186.66 | 215.51 | 410 |
+| Combined | 1730.77 | 1164.33 | 2406.33 | 410 distinct |
+
+The combined ranges were 1718.58–1786.53 ms for native Lean,
+1136.80–1187.25 ms for Leanzempic and 2365.68–2432.55 ms for handwritten
+Haskell. The dependency-pair ranges for Lean and Leanzempic overlap.
+Every mask and verdict matched the reference. All three engines replayed
+one exported certificate per success against freshly imported XML.
+All 37 regression fixtures passed.
+
+### Where the gains came from
+
+| Selected proof source | New systems |
+|---|---:|
+| 3D tuning including deeper search | 215 |
+| 3D staged rule removal | 20 |
+| Graph-guided dependency pairs | 27 |
+| Solver-guided linear stages | 21 |
+| 2D tuning | 13 |
+
+These are the sources selected by this search order. Some proofs combine
+multiple stages. The numbers do not measure the marginal contribution of
+a technique when every other technique is held fixed.
+
+### Search costs
+
+The run used saved candidates. Separately recorded proposal phases were
+20.27 s for earlier 2D plans, 23.29 s for 3D stages, 187.73 s for guided
+search including validation, 4.52 s for 2D tuning, 68.62 s for 3D tuning
+and 83.70 s for deeper search. These sum to about 388 seconds. The phases
+ran separately with varying machine load and some overlap. This is an
+estimate of search cost, not a measured end-to-end elapsed time.
+The engine timings exclude that shared discovery work.
+
+## Previous five-method results
+
+The three engines agreed on all candidate masks and plan verdicts across
+1,658 problems. We exported a certificate for each of 114 distinct systems
+(6.88%, up from 21 or 1.27%) and replayed each on all three engines against
+freshly imported XML. The remaining 1,544 are undecided. Of 113 successful
+plans, 86 used multiple stages and 82 included reversal. The longest used 22
+stages on ICFP_2010/27023.xml. The polynomial method also covered
+ICFP_2010/247504.xml, which the plan search missed.
+
+Median checking times in milliseconds on macOS arm64, seven rounds after warmup.
+
+| Method | Native Lean | Leanzempic | Handwritten Haskell | Systems certified | Newly covered |
+|---|---:|---:|---:|---:|---:|
+| Additive | 153.40 | 169.40 | 410.03 | 2 | 2 |
+| Polynomial | 418.23 | 171.72 | 422.20 | 18 | 16 |
+| Triangular matrix | 184.30 | 125.49 | 329.78 | 7 | 2 |
+| Dependency pairs | 410.33 | 404.02 | 936.75 | 11 | 1 |
+| Multi-stage replay | 67.50 | 94.60 | 86.52 | 113 | 93 |
+| Combined | 1234.42 | 957.68 | 2208.07 | 114 distinct | 114 |
+
+Totals ranged from 1223.80–1255.10 ms for Lean, 951.06–980.80 ms for
+generated Haskell and 2159.28–2234.66 ms for handwritten Haskell.
+The new replay accounts for one plan per problem in addition to 1,697,792
+original candidate checks. Native Lean won replay. Generated Haskell won
+the combined workload. The handwritten implementation filters and checks
+in one traversal while Lean and generated Haskell perform separate passes.
+
+**Shared proposal search took 20.270 seconds**, measured once and excluded
+from these timings. That cost dominates obtaining new proofs. The comparison
+does not measure end-to-end solver speed. The 28 hand-labeled regression cases
+include incomplete, reversed and invalid plans.
+
+## Reproduce
+
+Use Lean 4.36.0, GHC 9.14.1, a C++17 compiler and Python 3.10 or newer.
+Install the Python bindings for Z3 (z3-solver) for synthesis and the tests.
+This run used Z3 5.5.0 and Python 3.15.2. The archived [TermCOMP database](https://github.com/TermCOMP/TPDB/tree/bf19a3c906ac76a49251779e41c3adf144caa16c/SRS_Standard)
+is pinned to the same revision as the original three-symbol test. From
+the repository root, skip the git commands if that checkout already exists.
+
+```sh
+sh bench/termination/full-build.sh
+python3 -B bench/termination/full_tests.py
+git clone --filter=blob:none --sparse https://github.com/TermCOMP/TPDB.git build/TPDB
+git -C build/TPDB checkout bf19a3c906ac76a49251779e41c3adf144caa16c
+git -C build/TPDB sparse-checkout set SRS_Standard
+python3 -B bench/termination/full.py
+python3 -B bench/termination/witnesses.py
+python3 -B bench/termination/summarize.py
+python3 -B bench/termination/report.py
+```
+
+With the recorded proposal files in place, use
+`python3 -B bench/termination/full.py --replay` instead of the full search
+command to benchmark those exact candidates. Use the same XML checkout.
+Regenerating can change the proposals across solver versions and platforms.
+The last four steps write results and replayable certificates under
+`build/termination/full/`. In `results.csv`, bit k of the hexadecimal mask
+means candidate k (zero-based) passed. For the loop workload a set bit indicates nontermination. The witness index lists the first
+successful method in benchmark order, its first passing coefficient table,
+and all successful methods. To replay any entry, set id and method according
+to `witnesses/index.csv` and run the following commands.
+
+```sh
+dir=build/termination/full
+file=$dir/witnesses/$id
+.lake/build/bin/fullcheck "$file.rules" "$file.coeff" "$method"
+"$dir/check" generated "$file.rules" "$file.coeff" "$method"
+"$dir/check" manual "$file.rules" "$file.coeff" "$method"
+```
+
+A successful single certificate prints 1 followed by checking time in nanoseconds.
+Each rules line contains space-separated rules with a greater-than sign
+between comma-separated words of natural symbol IDs. The empty word has no
+digits. The XML importer numbers symbols in sorted order per system, retains
+rule order and verifies matching variable tails. It supports unary string
+systems under full rewriting. Each candidate line contains a space-separated
+table indexed by ID. Unlisted entries default to the identity with zero mark.
+Use trusted inputs. These research drivers impose no resource limits.
+
+## What is proved
+
+Every table entry has six natural numbers `a,b,u,v,m,d`. A symbol acts on
+natural pairs by `((a+1)x + by + u, y + v)`. The word ab means applying b
+first and then a. For direct proofs the first coordinate must drop strictly
+and the second must never increase. Coefficient comparison proves this for
+all suffix values. The first diagonal entry is positive, so prefixing a
+word preserves strict decrease.
+
+- **Additive** uses translations in the first coordinate.
+- **Polynomial** uses degree-one natural polynomials with positive slope.
+- **Matrix** uses affine upper-triangular 2×2 matrices with second diagonal
+  fixed at one. For example, a shear and a translation can distinguish ab
+  from ba even though the symbol counts match.
+- **Dependency pairs** require weak decrease of ordinary rules. For every
+  right-side suffix whose head also heads a left side, the marked left side
+  must strictly dominate that marked suffix. The marked head maps its tail
+  to `mx + d`. The proof uses induction on that rank and accessibility of
+  the tail. This processor orients every pair at once, without graph splitting.
+
+Lean's `full_sound` derives well-foundedness of rewriting from checker
+acceptance for any table and any finite system. Its dependencies are
+`propext`, `Classical.choice` and `Quot.sound`. XML conversion, the enumeration
+driver, generated executable and compiler toolchain remain outside the proof.
+The checker does not consume general CeTA certificates or prove nontermination.
+
+## Multi-stage matrix certificates
+
+The fifth method, `plan`, tries a different sequence of tables for each
+problem. A stage begins with F to keep the current direction or R to reverse
+every word, including words already reversed by earlier stages. Stages are
+separated by semicolons. Here the six coefficients encode the more general
+map `((a+1)x + by + u, mx + dy + v)`. Column vectors are used throughout.
+The second row may now mix both coordinates or reset them.
+
+1. Check all six coefficients of each left composite dominate their right
+   counterparts. This guarantees weak decrease in both coordinates.
+2. Remove the rules with strictly decreasing first constant. A strictly
+   positive first diagonal preserves that drop under every prefix.
+3. Continue on the remaining rules. Accept only if no rules remain.
+
+The Lean proof `Removal.sound` combines induction on the first coordinate
+with accessibility under the residual rewrite relation. Reversing all words
+transports each step to a reversed step. The proof uses `propext` and
+`Quot.sound`. The checker does not rely on the generator's success flag.
+
+[The C++ proposal search](plan.cpp) tries small matrices in both directions,
+restarting after each successful removal. The search caps attempts per stage
+at 90,000 for up to three symbols and 8,000 otherwise. It skips potentially
+overflowing products. A failed search may miss a proof. Exact checkers
+independently inspect each proposal, including incomplete plans with a final
+length check. [The Python reference](plans.py) uses 3×3 homogeneous matrices
+and unbounded integer arithmetic. All engines get identical plans.
+
+### Example from Bouchare_06/02.xml
+
+With zero-based symbol names, the input rules are `010 → 10`, `111 → 101`
+and `00 → 111`. The first table maps 0 to `(x+y,y+1)` and 1 to `(x,0)`.
+This removes `00 → 111` despite its increase in length. Counting ones now
+removes `111 → 101`. Counting zeros removes the last rule. To replay this
+example, set `id=0001` and `method=plan` in the instructions above.
+
+## Extended certificates and search
+
+The sixth workload replays one proposal per system. It includes all prior
+successes in this run. The original five workloads still run separately.
+Each line in `extended.txt` corresponds to the same line of `systems.txt`.
+The `extended` column in the data uses the same executable mode as `plan`.
+Use bit zero for either plan workload. The witness index prefers the first
+successful method and records the executable mode in its method column. The additional target and loop methods use bit zero. Each index row with method loop certifies nontermination.
+
+### Higher-dimensional matrices
+
+C keeps the current orientation. B reverses it. Each token holds a 3×4
+affine matrix in row-major order, with the first diagonal entry stored minus
+one. The final column is the translation. All coefficients are natural.
+As in two dimensions, a stage requires componentwise weak decrease and
+removes rules with strictly decreasing first constant. Lean's
+`Three.liftStage` proves this reduction. The Python reference uses homogeneous
+4×4 matrices. The Haskell reference composes rows from the left.
+
+[Randomized 3D search](cube.cpp) proposes stages that eliminate one or more
+rules. Two further searches adjust entries of [2D](tune2.cpp) and
+[3D](tune.cpp) multiplicative matrices by simulated annealing. They fit
+inequalities on rule products, rewarding a strict first diagonal drop.
+Translation by the first unit vector converts a multiplicative matrix M to
+the affine map Mx + Me₁ − e₁. Its translation is nonnegative because
+M₁₁ ≥ 1. A final search spends more trials on unsolved multi-rule inputs.
+Scores are heuristic. The independent reference and all three checkers
+require exact natural arithmetic for acceptance.
+
+### Solver-guided search and dependency graphs
+
+[The Z3 search](guided.py) fixes polynomial slopes and solves linear rational
+inequalities for nonnegative translations. At least one rule must decrease
+strictly. Clearing denominators produces integer coefficients. The procedure
+can continue on residual rules after earlier matrix stages.
+
+The dependency graph uses defined symbol heads as vertices. For each rule,
+edges lead to every defined head in its right side. Mutual reachability
+identifies strongly connected components. The solver shares a weak additive
+measure across components and imposes strict marked offsets inside each
+component. A reverse traversal of the acyclic component graph lifts offsets
+enough to orient edges between components. G checks that final dependency
+table and H does so after reversal. Either must end a plan. All edges are
+rechecked, so the proof need not trust the graph algorithm, solver or search.
+This is a head-based approximation of dependencies.
+
+Of the 28 selected graph certificates, 26 had one component. Two had two
+components connected by an edge. This count describes the successful proof
+structure. It does not establish that no other method could solve them.
+
+## Experimental design
+
+Each of the four original methods receives 256 deterministic coefficient tables shared across
+systems. The additive family covers all pairs of weights 1 through 16 on the
+first two IDs. Other entries and methods use bounded, seeded choices detailed
+in `candidates`. These are samples, with possible duplicate effective
+interpretations. Search does not stop after success. This differs from the
+earlier 4,096-triple experiment, so the two speeds are not directly comparable.
+
+The independent Python oracle composes transformations left to right and
+uses a set of defined symbols. The compiled checkers recurse from the right
+and scan rule heads. The two Haskell modes share strict input types, while
+the handwritten mode supplies its own traversal, arithmetic and search.
+Both use GHC -O2. Leanzempic uses exact natural arithmetic.
+
+Every timing includes table traversal, checking, and assembling the acceptance
+mask. Candidate generation, XML conversion, process startup, input parsing,
+printing and the Python oracle are excluded. All candidates are already in
+memory. Each round launches fresh processes, rotates engine order and sums
+per-system times. For the fifth method we time replay of one plan per system.
+Proposal generation is measured separately from replay. The total is the median of the round totals. We discard
+one warmup and retain seven rounds. This measures bounded certificate search
+on real competition inputs, not end-to-end competition solver performance.
+
+## Previous four-method results
+
+macOS arm64, Lean 4.36.0, GHC 9.14.1, median milliseconds. All three
+implementations agreed with the independent oracle on every candidate bit.
+
+| Family | Native Lean | Leanzempic | Handwritten Haskell | Systems certified | Newly covered in row order |
+|---|---:|---:|---:|---:|---:|
+| Additive | 154.16 | 166.28 | 404.29 | 2 | 2 |
+| Polynomial | 423.27 | 169.23 | 418.35 | 18 | 16 |
+| Matrix | 185.24 | 131.46 | 334.28 | 7 | 2 |
+| Dependency pairs | 408.00 | 395.89 | 935.06 | 11 | 1 |
+| Combined | 1165.39 | 866.24 | 2100.91 | 21 distinct | 21 |
+
+Across the seven measured rounds, total times ranged from 1155.07 to 1179.68 ms
+for Lean, 854.56 to 880.04 ms for generated Haskell and 2070.03 to 2148.07 ms
+for manual Haskell. The dependency pair ranges overlap for Lean and generated
+Haskell. The largest advantage came from polynomial interpretation.
+
+All 1,658 systems were included. Each engine tried 1,697,792 assignments per
+round. No certificate was found for 1,637 systems. We replayed one witness
+per certified system individually in all three engines. Among the sampled
+tables, only matrices certified ICFP_2010/264370 and 264405, and only dependency
+pairs certified ICFP_2010/249386. To replay that last example, set
+`id=0329` and `method=dp` in the commands above.

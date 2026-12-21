@@ -141,7 +141,7 @@ structure Sums where
   params : Std.HashMap Name (Array (Option AV)) := {}
   /-- Ownership of each function result. -/
   rets : Std.HashMap Name (Option AV) := {}
-  /-- Ownership of each join point parameter. -/
+  /-- Ownership of each join point parameter, followed by its captures in name order. -/
   jps : Std.HashMap Key (Array (Option AV)) := {}
   /-- Did this pass change a summary? -/
   changed : Bool := false
@@ -218,6 +218,11 @@ def handOver (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : Arg .pure
 def eraseArgs (env : Env) (args : Array (Arg .pure)) : Env :=
   args.foldl (fun e a => match a with | .fvar x => e.erase x | _ => e) env
 
+/-- Captures act as extra join-point parameters. Give the same variable the same
+slot at the definition and all jumps, even across fixed-point iterations. -/
+private def captureIds (xs : FVS) : Array FVarId :=
+  xs.toArray.qsort (fun a b => Name.quickLt a.name b.name)
+
 mutual
 /-- Walk `c` in function `f`, with `jf` the join point free variables. -/
 partial def walk (f : Name) (jf : Std.HashMap FVarId FVS) (c : Code .pure) (env : Env) :
@@ -234,14 +239,15 @@ partial def walk (f : Name) (jf : Std.HashMap FVarId FVS) (c : Code .pure) (env 
     walk f jf d.value {}
     walk f jf k env'
   | .jp d k =>
-    modify fun s => { s with jps := s.jps.insertIfNew (f, d.fvarId) (d.params.map fun _ => none) }
+    let ids := d.params.map (·.fvarId) ++ captureIds (jf.getD d.fvarId {})
+    modify fun s => { s with jps := s.jps.insertIfNew (f, d.fvarId) (ids.map fun _ => none) }
     let sum := (← get).jps.getD (f, d.fvarId) #[]
     -- Until some jump supplies information the body is unreached; analyzing it now would
     -- pessimistically report `top` to everything it calls.
     if sum.all Option.isSome then
-      let jenv : Env := (d.params.zip sum).foldl (fun e (p, v) =>
+      let jenv : Env := (ids.zip sum).foldl (fun e (p, v) =>
         match v with
-        | some av => if av.isTop then e else e.insert p.fvarId av
+        | some av => if av.isTop then e else e.insert p av
         | none => e) {}
       walk f jf d.value jenv
     walk f jf k env
@@ -249,6 +255,12 @@ partial def walk (f : Name) (jf : Std.HashMap FVarId FVS) (c : Code .pure) (env 
     let later := jf.getD j {}
     for a in args, i in [0:args.size] do
       noteJp f j i (handOver env args later a)
+    -- Consult ownership at the jump, not at the definition: an intervening
+    -- expression may have stored the array elsewhere. If it is also passed
+    -- explicitly, neither the parameter nor the capture can claim it.
+    for x in captureIds later, i in [:later.size] do
+      let v := if occurrences args x == 0 then env.getD x .top else .top
+      noteJp f j (args.size + i) v
   | .return x => noteRet f (env.getD x .top)
   | .cases cs =>
     let av := env.getD cs.discr .top
@@ -455,6 +467,8 @@ def analyze (roots : Array Name) :
             walk n (jpFvs body) body env
       if !(← get).changed then break
     : OwnM Unit).run start
+  -- A provisional summary may still be weakened by another predecessor.
+  if final.changed then return ({}, {})
   return (final.destr, final.shares)
 
 end Zempic.Own

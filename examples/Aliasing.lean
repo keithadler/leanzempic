@@ -126,14 +126,29 @@ def joined (n : Nat) : Nat :=
   let c := b.set! 1 7
   a[1]! * 100 + c[0]! * 10 + c[1]!
 
+/-- One branch passes the captured array as a second name. The update
+must not change what the branch result observes. -/
+def captureAlias (n : Nat) : Nat :=
+  let a := Array.replicate (n + 1) 3
+  let b := if n % 2 == 0 then a else Array.replicate (n + 2) 5
+  let updated := a.set! 0 7
+  updated[0]! * 10 + b[0]!
+
+/-- One predecessor stores the captured array in a constructor before the join. -/
+def captureStored (n : Nat) : Nat :=
+  let a := Array.replicate (n + 1) 2
+  let h : Hold := if n % 2 == 0 then ⟨a, 4⟩ else ⟨Array.replicate (n + 2) 6, 5⟩
+  let updated := a.set! 0 9
+  updated[0]! * 100 + (holdArr h)[0]! * 10 + h.k
+
 /-- Print one test or all of them. -/
 def main (args : List String) : IO Unit := do
   let n := (args.headD "10").toNat!
   let fs := [shared, twice, cow, mixedCallers, hold, closure, inList, nested, identity, branches,
-    keepOld, swapShared, captureThenSet, storedThenSet, joined]
+    keepOld, swapShared, captureThenSet, storedThenSet, joined, captureAlias, captureStored]
   match args[1]? with
   | some i => IO.println ((fs[i.toNat!]!) n)
   | none => for f in fs do IO.println (f n)
 
 #zempic shared twice cow mixedCallers hold closure inList nested identity branches keepOld
-  swapShared captureThenSet storedThenSet joined to "build/Aliasing.hs"
+  swapShared captureThenSet storedThenSet joined captureAlias captureStored to "build/Aliasing.hs"

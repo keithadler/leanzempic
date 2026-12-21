@@ -5,6 +5,14 @@ everything is pre-release (`0.1.0`).
 
 ## Unreleased
 
+* Preserve unique array ownership across join-point captures when every incoming jump agrees.
+  Fall back to persistent updates if the analysis runs out of iterations.
+* Copy a shared array straight into the grown buffer on the first append. Fill typed buffers
+  directly and build list snapshots backwards with constant stack usage.
+* Append single-use decimal strings directly into the destination's UTF-8 buffer, including
+  in exact arithmetic mode. Keep ordinary conversion for shared results.
+* Regenerating the Haskell runtime now preserves both fast paths for Word array map writes.
+
 * Lean 4.36.0 (was 4.29.1). `#zempic` now accepts 4.36.x and refuses other versions unless
   `zempic.allowOtherLean` is set. The library built unchanged; on the full suite three things in the newer Lean failed
   in the garden (215 of 223 OK) and are fixed:

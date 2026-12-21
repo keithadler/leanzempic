@@ -141,6 +141,26 @@ Lean, then runs the garden, the AES check and the fuzzer. Each check prints `ok`
 if Cabal is installed); any failure aborts with `FAIL`. The whole garden takes about 15 CPU-minutes;
 `GARDEN_SET=ci GARDEN_OPT=-O1 GARDEN_FUSE=1 sh tests/run.sh` runs the 52-program subset CI uses.
 
+### Example: reserving stock at checkout
+
+[Inventory.lean](examples/Inventory.lean) defines an all-or-nothing reservation. With five
+items in stock and two requests for four, the first request gets four and the second
+gets zero. Lean proves the two sequential grants together never exceed the initial stock.
+[InventoryMain.hs](tests/InventoryMain.hs) calls the generated functions and compares
+13,824 cases with a separate model, including quantities beyond the machine-word limit.
+
+```sh
+lake build Zempic
+mkdir -p build
+lake env lean examples/Inventory.lean
+ghc -O2 -iruntime -ibuild -outputdir build/inventory-obj tests/InventoryMain.hs -o build/reservations
+build/reservations
+```
+
+The proof covers the Lean decision function. The Haskell checks exercise the translation.
+A real service still needs an atomic stock update or a retry on conflict. If both requests
+read the same five items independently, each could grant four.
+
 ## How it works
 
 ```

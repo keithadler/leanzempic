@@ -1,0 +1,121 @@
+"""Small, hand-labeled fixtures, independent of the TPDB download."""
+import tempfile
+from pathlib import Path
+from plans import replay
+from full import ENGINES, encode, run, validate, write_cases
+
+ZERO = (0, 0, 0, 0, 0, 0)
+A = (0,)
+B = (1,)
+C = (2,)
+
+
+def test(path, method, row, cases):
+    rules, labels = zip(*cases)
+    file = path / "cases"
+    table = path / "table"
+    write_cases(file, rules)
+    table.write_text(" ".join(map(encode, row)) + "\n")
+    if validate(method, rules, [row]) != list(labels):
+        raise ValueError("Reference disagrees with fixture")
+    for engine in ENGINES:
+        run(engine, file, table, method, labels)
+
+
+def main(path):
+    # f_a(x)=2x, f_b(x)=x+1. Swapping ab to ba decreases the constant.
+    test(path, "polynomial", [(1,0,0,0,0,0), (0,0,1,0,0,0)], [
+        ([(A+B, B+A)], 1), ([(B+A, A+B)], 0), ([(A,A)], 0),
+        ([((),B)], 0), ([(B,())], 1), ([(B,A)], 0)])
+    # The x += y shear sees the effect of y += 1 only on the right.
+    test(path, "matrix", [(0,1,0,0,0,0), (0,0,0,1,0,0), (0,0,5,0,0,0)], [
+        ([(A+B, B+A)], 1), ([(B+A, A+B)], 0), ([(C,B)], 0)])
+    # Constructors do not produce pairs. A defined head under a constructor does.
+    test(path, "dp", [(0,0,0,0,0,2), (0,0,0,0,0,1), ZERO], [
+        ([(A,C+B),(B,C)], 1), ([(A,C+A)], 0), ([(A,B),(B,A)], 0),
+        ([(A,C+C+C)], 1), ([(A,())], 1), ([(A,C+B),(B,A)], 0)])
+    test(path, "dp", [ZERO, (0,0,1,0,0,0)], [([(A,B)], 0)])
+    test(path, "additive", [ZERO]*25 + [(0,0,2**100,0,0,0)],
+         [([((25,), A)], 1), ([(A,(25,))], 0)])
+    # abc-style elimination: first remove a → bb by counting a, then b → ε.
+    first = "F 0,0,1,0,0,1 0,0,0,0,0,1"
+    second = "F 0,0,0,0,0,1 0,0,1,0,0,1"
+    shear = "0,1,0,0,0,1 0,0,0,1,0,1"
+    pair = [(A,B+B),(B,())]
+    fixtures = [
+        (pair, first+";"+second, 1),
+        (pair, first, 0),
+        (pair, second+";"+first, 0),
+        (pair, "-", 0),
+        ([(B+A,A+B)], "R "+shear, 1),
+        ([(B+A,A+B)], "F "+shear, 0),
+        ([(A+B,B+A),(B+A,A+B)], "R "+shear, 0),
+        ([(A,A)], first+";"+second, 0),
+        ([(A,B)], "F 0,0,1,0,0,0 0,0,0,0,1,0", 0),
+        ([(A,())], f"F 0,0,{2**100},0,1,1", 1)]
+    # A 3D shear detects whether z was translated before x += z.
+    cube = "0,0,1,0,0,1,0,0,0,0,1,0 0,0,0,0,0,1,0,0,0,0,1,1"
+    from guided import components, graph
+    if components({0:{1},1:{0,2},2:set()}) != {0:0,1:0,2:2}:
+        raise ValueError("SCC partition")
+    # Two mutually recursive heads and an edge to a lower component.
+    recursive = [(A+C,B), (B+C,A), (A,B+C)]
+    dag = [(A+C,B),(B+C,A),(B,C)]
+    cert = graph(dag,3)
+    if not cert or graph(recursive,3) is not None:
+        raise ValueError("SCC synthesis")
+    fixtures += [
+        ([(A+B,B+A)], "C "+cube, 1),
+        ([(A+B,B+A)], "B "+cube, 0),
+        ([(B+A,A+B)], "B "+cube, 1),
+        ([(A,B)], "C 0,0,0,1,0,1,0,0,0,0,0,0 0,0,0,0,0,1,0,0,0,0,1,0", 0),
+        ([(A,())], f"C 0,0,0,{2**100},0,1,0,0,0,0,1,0", 1),
+        (dag, "G "+cert, 1),
+        ([(l[::-1],r[::-1]) for l,r in dag], "H "+cert, 1),
+        (recursive, "G "+cert, 0),
+        ([(A,B),(B,A)], "G "+cert, 0)]
+    write_cases(path/"cases", [rs for rs, _, _ in fixtures])
+    (path/"plans").write_text("".join(plan+"\n" for _, plan, _ in fixtures))
+    answers = [ok for _, _, ok in fixtures]
+    if [replay(rs, plan) for rs, plan, _ in fixtures] != answers:
+        raise ValueError("Plan oracle disagrees with fixture")
+    for engine in ENGINES:
+        run(engine, path/"cases", path/"plans", "plan", answers)
+    from targeted import validate
+    # With a multiplier of two the last position counts twice as much.
+    scalar = "S 1 2 2 0,0 1,2 0"
+    # A changes the state. Evaluating the bare redex is not enough when
+    # some suffix can cost more after a rewrite.
+    unsafe = "S 2 2 1 0,1,0,1 2,1,9,0 0,0,0,0"
+    scores = [
+        ([(A+B,B+A)], scalar, 1),
+        ([(B+A,A+B)], scalar, 0),
+        ([(B+A,A+B)], "T"+scalar[1:], 1),
+        ([(B,A+A)], "S 1 2 2 0,0 0,100 0", 0),
+        ([(A,B)], unsafe, 0),
+        ([(A,A)], scalar, 0),
+        ([(A,B)], f"S 1 2 1 0,0 {2**100},0 0", 1)]
+    cycle = [(A,B),(B,A)]
+    loops = [
+        (cycle, "0;;;/0/1/;/1/0/", 1),
+        (cycle, "0;;;/0/1/", 0),
+        (cycle, "0;;", 0),
+        (cycle, "0;;;/0/0/", 0),
+        (cycle, "0;;;/0/1/;1/1/0/", 0),
+        ([(A,B+A)], "0;1;;/0/1,0/", 1),
+        ([(A,B+A)], "0;;1;/0/1,0/", 0),
+        ([(A,A)], "0;;;/0/0/", 1)]
+    for method,cases in [("target",scores),("loop",loops)]:
+        write_cases(path/"cases", [rs for rs,_,_ in cases])
+        (path/"props").write_text("".join(p+"\n" for _,p,_ in cases))
+        answers = [v for _,_,v in cases]
+        if validate(path/"props",[rs for rs,_,_ in cases],method=="loop")!=answers:
+            raise ValueError("New oracle disagrees with fixture")
+        for engine in ENGINES:
+            run(engine,path/"cases",path/"props",method,answers)
+    print("52 hand-labeled checks passed for every implementation and oracle")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        main(Path(tmp))

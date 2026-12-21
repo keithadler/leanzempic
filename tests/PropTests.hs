@@ -365,6 +365,46 @@ arrPersistent c g kind steps = do
     got <- arrContents kind a
     expect c ("final pool member " ++ show i) got m
 
+-- Snapshot before mutating the live version, then force the list afterwards.
+arrBulk :: Check -> Int -> IO ()
+arrBulk c kind = do
+  empty <- A.aReplicateK kind 0 (error "empty replicate forced the element")
+  expect c "empty replicate" (A.aLength empty) 0
+  let value = lim kind - 1
+  full <- A.aReplicateK kind 257 (enc kind value)
+  snapshot <- arrContents kind full
+  updated <- A.aSetU full 128 (enc kind 0)
+  now <- arrContents kind updated
+  expect c "replicate and snapshot" snapshot (replicate 257 value)
+  expect c "write after snapshot" now (modelSet 128 0 (replicate 257 value))
+  when (kind /= 0) $ do
+    raw <- A.aReplicateK kind 7 placeholder
+    contents <- arrContents kind raw
+    expect c "raw placeholder replicate" contents (replicate 7 0)
+
+-- First append to a full lazy copy, including a source that has since
+-- acquired a newer version. Check both ends of the undo chain afterwards.
+arrSharedPush :: Check -> Int -> IO ()
+arrSharedPush c kind = forM_ [0, 1, 4, 65] $ \n -> do
+  base <- A.aReplicateK kind n (enc kind 0)
+  sibling <- A.aShare base
+  newer <- A.aSet base 0 (enc kind 1)
+  one <- A.aReplicateK kind 1 (enc kind 1)
+  let zeros = replicate n 0
+      push f = do
+        h <- A.aShare sibling
+        result <- f h
+        values <- arrContents kind result
+        expect c "shared append preserves prefix" values (zeros ++ [1])
+        old <- arrContents kind sibling
+        expect c "shared append leaves sibling alone" old zeros
+        latest <- arrContents kind newer
+        expect c "shared append preserves newer version" latest (modelSet 0 1 zeros)
+  push (\h -> A.aPushU h (enc kind 1))
+  push (\h -> A.aPushFromU h one 0)
+  push (\h -> A.aPush h (enc kind 1))
+  when (kind == 5) $ push (\h -> A.aPushUW h 1)
+
 -- | Lazy copies (`aShare`): reading goes through to the source, the first write copies, and neither the
 -- source nor another copy ever sees a write.
 arrShared :: Check -> Gen -> Int -> IO ()
@@ -840,6 +880,19 @@ strPool c g steps = do
   final <- readIORef pool
   forM_ (zip [0 :: Int ..] final) $ \(i, (s, m)) -> strCheck c ("final pool member " ++ show i) s m
 
+-- Decimal appends across UTF-8 boundaries, capacity growth and old versions.
+strDecimals :: Check -> IO ()
+strDecimals c = do
+  base <- S.sFromText (T.pack "éλ")
+  let inputs = [0, 1, 9, 10, 99, 100, 999999, 1000000, maxBound] :: [Word]
+  forM_ inputs $ \n -> do
+    out <- S.sAppendIntegral base n
+    strCheck c "decimal Word" out ("éλ" ++ show n)
+    strCheck c "decimal source" base "éλ"
+  let large = 10 ^ (100 :: Int) + 17 :: Natural
+  exact <- S.sAppendIntegral base large
+  strCheck c "decimal Natural" exact ("éλ" ++ show large)
+
 -- * Fixed-width integers against Integer arithmetic
 
 edge :: Integer -> [Integer]
@@ -936,6 +989,9 @@ main = do
       rounds = case args of (_ : r : _) -> read r; _ -> 6 :: Int
   gen <- Gen <$> newIORef (seed * 0x9E3779B97F4A7C15 + 1)
   check <- newIORef []
+  strDecimals check
+  forM_ [0 .. 6] (arrBulk check)
+  forM_ [0 .. 6] (arrSharedPush check)
   putStrLn ("proptests: seed " ++ show seed ++ ", " ++ show rounds ++ " rounds")
   forM_ [1 .. rounds] $ \_ -> do
     forM_ [0 .. 6] $ \kind -> do

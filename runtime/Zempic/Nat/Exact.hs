@@ -714,6 +714,10 @@ strOfList :: [Any] -> Any
 strOfList cs = strIO (zo <$> sFromText (T.pack (map (\c -> chr (fromIntegral (zu c :: Word32))) cs)))
 {-# NOINLINE strOfList #-}
 
+strAppendNat :: Any -> ZNat -> Any
+strAppendNat a !n = strIO (zo <$> sAppendIntegral (zu a) n)
+{-# NOINLINE strAppendNat #-}
+
 natRepr :: ZNat -> Any
 natRepr n = strIO (zo <$> sFromIntegral n)
 {-# NOINLINE natRepr #-}

@@ -86,3 +86,13 @@ srcDir = "bench/aes"
 name = "aesbench"
 root = "AesBench"
 srcDir = "bench/aes"
+
+[[lean_exe]]
+name = "termination"
+root = "Termination"
+srcDir = "bench/termination"
+
+[[lean_exe]]
+name = "fullcheck"
+root = "Full"
+srcDir = "bench/termination"

@@ -59,12 +59,23 @@ def sharedCompare (n : Nat) : Nat :=
   (if b < c then 1 else 0) + (if c < b then 10 else 0) + (if a < b then 100 else 0) +
     (if b == a.push 'a' then 1000 else 0) + (if b == c then 10000 else 0)
 
+/-- Check digits, byte length and a second use of the decimal string. -/
+def decimalReuse (n : Nat) : Nat :=
+  let digits := toString n
+  let s := "éλ" ++ digits
+  s.utf8ByteSize + digits.length + (s.toList.map Char.toNat).foldl (· + ·) 0
+
+/-- A single-use decimal append that can overflow the fast arithmetic path. -/
+def decimalBig (n : Nat) : Nat :=
+  let s := "éλ" ++ toString (n ^ 16)
+  s.utf8ByteSize + (s.toList.map Char.toNat).foldl (· + ·) 0
+
 /-- Print one test or all of them. -/
 def main (args : List String) : IO Unit := do
   let n := (args.headD "10").toNat!
-  let fs := [forks, selfAppend, literal, growth, snapshot, sharedCompare]
+  let fs := [forks, selfAppend, literal, growth, snapshot, sharedCompare, decimalReuse, decimalBig]
   match args[1]? with
   | some i => IO.println ((fs[i.toNat!]!) n)
   | none => for f in fs do IO.println (f n)
 
-#zempic forks selfAppend literal growth snapshot sharedCompare to "build/StringAliasing.hs"
+#zempic forks selfAppend literal growth snapshot sharedCompare decimalReuse decimalBig to "build/StringAliasing.hs"
