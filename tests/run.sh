@@ -10,6 +10,13 @@ mkdir -p build/o
 # The memory cap makes a compile-time blowup (unrolling once made GHC use 40 GB) fail fast, not swap.
 ghc_() { (cd "$1" && ghc -O2 -i../runtime -i../build -outputdir ../build/o -o ../build/$2 $3 +RTS -M6g -RTS >/dev/null); }
 
+lake env lean tests/WordKernels.lean
+grep -q 'big_z_foldK ::' build/WordKernels.hs
+grep -q 'big_z_addK ::' build/WordKernels.hs
+grep -q 'INLINE z_atK' build/WordKernels.hs
+ghc_ tests word-kernels WordKernelsMain.hs
+build/word-kernels
+
 ghc_ tests t Main.hs
 expected="2432902008176640000
 50000005000000

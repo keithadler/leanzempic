@@ -2,15 +2,58 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Optimized certificate replay
+## Compiler optimization on a fixed checker
+
+The generated implementation took **479.87 ms** at the median,
+down from 749.75 ms (36.0% less time). The Lean and handwritten Haskell
+sources, inputs and checking protocol are unchanged from commit `5aa0242`.
+The first compiler pass measured 501.17 ms. The final version moves the
+first two table reads outside scalar summation loops when the table has
+at least two entries. Six of seven measured rounds finished below 500 ms.
+
+The [emitter](../../Zempic/Emit.lean) now produces checked word arithmetic,
+unboxed recursive results, tail loops for scalar sums and short index lookups.
+Each arithmetic optimization has an arbitrary-precision fallback.
+
+![Checking time and certificate coverage](benchmark.png)
+
+All three implementations agreed with the reference. All 92,848 candidate
+masks matched the prior run, and all 804 witnesses replayed individually
+against freshly imported XML. The checker proofs cover the Lean definitions.
+The new compiler paths were tested separately on 1,000 arithmetic cases and
+40 short-table cases.
+
+### Checking times in milliseconds
+
+Apple M3, Lean 4.36.0, GHC 9.14.1, exact mode, `-O2`. One warmup preceded
+seven rounds with rotating engine order. Each total is the median of round
+sums. Search, input parsing and startup are excluded.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 81.53 | 56.17 | 158.34 |
+| Polynomial | 424.71 | 106.76 | 422.03 |
+| Triangular matrix | 189.34 | 67.99 | 333.12 |
+| Dependency pairs | 186.72 | 116.31 | 331.25 |
+| 2D plans | 42.32 | 24.10 | 85.63 |
+| Extended plans | 256.41 | 52.98 | 218.93 |
+| Targeted plans | 110.74 | 51.48 | 97.89 |
+| Loop checks | 5.99 | 0.27 | 0.75 |
+| Combined | 1,294.14 | 479.87 | 1,646.41 |
+
+| Implementation | Fastest round | Slowest round |
+|---|---:|---:|
+| Native Lean | 1,284.07 | 1,330.33 |
+| Leanzempic | 472.69 | 512.90 |
+| Handwritten Haskell | 1,644.34 | 1,750.29 |
+
+## Earlier checker optimization
 
 Leanzempic’s median fell from **1,235.96 ms to 749.75 ms**
 (39.3% less time). Every candidate mask matched the earlier run across
 1,658 systems, eight workloads and seven rounds. Coverage stayed at 804.
 All three engines passed 78 labeled cases, including dependency pairs with
 weights above 64 bits.
-
-![Checking time and certificate coverage](benchmark.png)
 
 ### What changed
 

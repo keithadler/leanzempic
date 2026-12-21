@@ -21,11 +21,11 @@ The latest search added four Wenzel_16 certificates and one Zantema_04 certifica
 
 | Median time for eight checking workloads | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Apple M3, seven rounds after warmup | 1,293.22 | 749.75 | 1,622.74 |
+| Apple M3, seven rounds after warmup | 1,294.14 ms | 479.87 ms | 1,646.41 ms |
 
-The optimized checker reduced Leanzempic’s median checking time by **39.3%**
-from 1,235.96 ms on identical candidates. The change is in the checker shared
-by Lean and Leanzempic. These timings exclude certificate discovery, parsing and startup.
+With the checker and candidates held fixed, the new compiler reduced
+Leanzempic’s median checking time by **36.0%** from 749.75 ms.
+Timings exclude discovery, parsing and startup.
 [Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).
 
 ### Compiler benchmarks
@@ -321,6 +321,22 @@ Details worth knowing:
   structure-typed values cannot cross between them.
 * Fixed-width integers (`UInt8` ... `UInt64`, `USize`) and `Char` never overflow: they wrap exactly
   as in Lean.
+
+### Checked arithmetic in exact mode
+
+The exact emitter keeps the public `Natural` types. It recognizes short chains
+of additions and multiplications and certain right folds over keyed lists.
+The generated Haskell uses GHC word operations inside these functions.
+A large input, a carry from addition or a nonzero high half from multiplication
+selects the original arbitrary-precision calculation. A fold restarts from its
+original arguments, so overflow near the end can cost a second traversal.
+
+For recognized folds, the recursive worker returns unboxed fields or uses
+a strict accumulator for scalar sums. Indexing into linked tables handles
+indices zero through two directly, then resumes the original recurrence with
+the residual index. [Regression cases](tests/WordKernels.lean) exercise these
+paths against [independent Haskell arithmetic](tests/WordKernelsMain.hs).
+These compiler transformations are tested, without a formal equivalence proof.
 
 ## How Lean types map to Haskell
 

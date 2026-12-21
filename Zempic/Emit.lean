@@ -253,6 +253,7 @@ def Hoist.suffix (h : Hoist) : String := if h.ro then "_hr" else "_h"
 /-- Emitter state: variable names and types, join points, the queue of constants still to
 compile, and what is unsupported. -/
 structure St where
+  usesWordKernels : Bool := false
   /-- Haskell name of each variable. -/
   names : Std.HashMap FVarId String := {}
   /-- Haskell type of each variable. -/
@@ -1372,11 +1373,68 @@ partial def useKinds (x : FVarId) : Code .pure → EmitM (List Nat)
   | _ => return []
 
 
+/-- A bounded straight-line Nat kernel ending in a scalar or constructor.
+    Restrict the exit so we never duplicate an arbitrary continuation. -/
+private def natKernel (body : Code .pure) : EmitM (Array (LetDecl .pure) × Code .pure) := do
+  let mut ds := #[]
+  let mut rest := body
+  for _ in [:32] do
+    let .let d k := rest | break
+    let .const op _ #[.fvar _, .fvar _] := d.value | break
+    unless op == `Nat.add || op == `Nat.mul do break
+    ds := ds.push d
+    rest := k
+  if ds.size >= 3 then
+    match rest with
+    | .return _ => return (ds, rest)
+    | .let d (.return x) =>
+      if d.fvarId == x then
+        if let .const c _ _ := d.value then
+          if let some (.ctorInfo _) := (← getEnv).find? c then return (ds, rest)
+    | _ => pure ()
+  return (#[], body)
+
 mutual
+/-- Evaluate small inputs as Word# with a checked carry/high half at every step.
+    The first large input or overflow jumps to one shared exact fallback. -/
+partial def hsNatKernel (ds : Array (LetDecl .pure)) (exit : Code .pure)
+    (ind : Nat) (ret : String) : EmitM String := do
+  modify fun s => {s with usesWordKernels := true}
+  let mut inputs : Array FVarId := #[]
+  let mut bound : Array FVarId := #[]
+  let mut slow := ""
+  let mut fast := ""
+  let mut box := ""
+  for d in ds do
+    let .const op _ #[.fvar a, .fvar b] := d.value | unreachable!
+    for id in [a,b] do
+      unless bound.contains id || inputs.contains id do inputs := inputs.push id
+    let x ← lookup a
+    let y ← lookup b
+    let rhs := if op == `Nat.mul then "natMul" else "natAdd"
+    let z ← bindT d.fvarId d.binderName "ZNat"
+    slow := slow ++ s!"let \{ !{z} = {rhs} {← useAs a "ZNat"} {← useAs b "ZNat"} } in\n{pad ind}"
+    noteExpr d.fvarId d.type
+    bound := bound.push d.fvarId
+    let call := if op == `Nat.mul then s!"timesWord2# {x}# {y}# of \{ (# 0##, {z}# #)"
+                else s!"addWordC# {x}# {y}# of \{ (# {z}#, 0# #)"
+    fast := fast ++ s!"case {call} ->\n{pad ind}"
+    if useCount d.fvarId exit > 0 then box := box ++ s!"let \{ !{z} = NS {z}# } in "
+  let mut guards := ""
+  for id in inputs do
+    guards := guards ++ s!"case {← useAs id "ZNat"} of \{ NS {← lookup id}# ->\n{pad ind}"
+  let result ← hsCode exit ind ret
+  let fallback := "big_" ++ (← lookup ds[0]!.fvarId)
+  let ends := String.join (List.replicate (inputs.size + ds.size) s!"; _ -> {fallback} }")
+  return s!"let \{ {fallback} = {slow}{result} } in\n{pad ind}{guards}{fast}{box}{result}{ends}"
+
 /-- Print LCNF code as a Haskell expression whose result has type `ret`. -/
 partial def hsCode (c : Code .pure) (ind : Nat) (ret : String) : EmitM String := do
   match c with
   | .let d k =>
+    if !(← get).fast then
+      let (ds, tail) ← natKernel c
+      unless ds.isEmpty do return ← hsNatKernel ds tail ind ret
     -- A decimal string consumed immediately by append needs no intermediate
     -- buffer. Require a single use so no later expression loses its binding.
     if let .const repr _ #[.fvar n] := d.value then
@@ -1538,6 +1596,211 @@ end
 def bangWords (tys : List String) (ps : Array String) : Array String :=
   (ps.toList.zip tys).toArray.map fun (p, t) => if t == "ZNat" || t == "Word" then "!" ++ p else p
 
+/-- Recognize the exact zero/head, successor/tail recurrence. Leave the
+    empty case to the source function: its result may depend on the index. -/
+private def indexCtor? (d : Decl .pure) (body : Code .pure) : EmitM (Option String) := do
+  let #[t,i] := d.params | return none
+  let .cases cs := body | return none
+  let #[.alt _ #[] _, .alt cons #[x,xs] k] := cs.alts | return none
+  let .let z (.let test (.cases cond)) := k | return none
+  let .lit (.nat 0) := z.value | return none
+  let .const `Nat.decEq _ #[.fvar a,.fvar b] := test.value | return none
+  unless cs.discr == t.fvarId && a == i.fvarId && b == z.fvarId &&
+      cond.discr == test.fvarId do return none
+  let #[.alt `Bool.true #[] (.return head), .alt `Bool.false #[] no] := cond.alts | return none
+  let .let one (.let pred (.let call (.return r))) := no | return none
+  let .lit (.nat 1) := one.value | return none
+  let .const `Nat.sub _ #[.fvar ix,.fvar y] := pred.value | return none
+  let .const self _ #[.fvar tail,.fvar j] := call.value | return none
+  unless head == x.fvarId && ix == i.fvarId && y == one.fvarId && self == d.name &&
+      tail == xs.fvarId && j == pred.fvarId && r == call.fvarId &&
+      (← hsTyM i.type) == "ZNat" && (← ctorFieldTys cons) == [← declRetM d, ← hsTyM t.type] &&
+      (← hsTyM t.type) == typeName cs.typeName do return none
+  return some (ctorName cons)
+
+private def indexWorker (n sig cons : String) : String :=
+  s!"\{-# INLINE {n} #-}\n{n} :: {sig}\n" ++
+  s!"{n} ({cons} a t) (NS i) = case i of\n" ++
+  "  0## -> a\n  _ -> case t of\n" ++
+  s!"    {cons} b u -> case i of\n      1## -> b\n      _ -> case u of\n" ++
+  s!"        {cons} c v -> case i of\n          2## -> c\n" ++
+  s!"          _ -> big_{n} v (NS (minusWord# i 3##))\n" ++
+  s!"        _ -> big_{n} u (NS (minusWord# i 2##))\n" ++
+  s!"    _ -> big_{n} t (NS (minusWord# i 1##))\n{n} t i = big_{n} t i\n"
+
+/- Recognize a structural right fold over a two-constructor chain. Each step
+   reads a record using an invariant environment and a key, then combines
+   its Nat fields with the recursive result. Compile just the straight-line
+   arithmetic fragment. A failed guard restarts the original exact fold. -/
+private structure SmallValue where
+  ctor : Option Name
+  fields : Array String
+  deriving Inhabited
+
+private structure FoldPlan where
+  vars : Std.HashMap FVarId SmallValue := {}
+  ops : Array String := #[]
+  recResult : Option (Name × FVarId × FVarId × SmallValue) := none
+  usedRec : Bool := false
+  addField : Option String := none
+
+private def scalar (v : String) : SmallValue := ⟨none, #[v]⟩
+
+private def foldArgs (st : FoldPlan) (args : Array (Arg .pure)) : Option (Array SmallValue) :=
+  args.mapM fun a => do
+    let .fvar id := a | none
+    st.vars[id]?
+
+-- Inline at most one layer of arithmetic helpers. Each emitted operation
+-- has a separate high-word/carry guard, including intermediate products.
+mutual
+private partial def planFold (c : Code .pure) (st : FoldPlan) (depth := 0) :
+    EmitM (Option (FoldPlan × SmallValue)) := do
+  if st.ops.size > 72 then return none
+  match c with
+  | .return id => return st.vars[id]?.map (st, ·)
+  | .cases cs =>
+    let #[.alt n ps k] := cs.alts | return none
+    let some v := st.vars[cs.discr]? | return none
+    unless v.ctor == some n && v.fields.size == ps.size do return none
+    let mut vars := st.vars
+    for p in ps, f in v.fields do vars := vars.insert p.fvarId (scalar f)
+    planFold k {st with vars} depth
+  | .let d k =>
+    let mut next := st
+    let val ← match d.value with
+      | .lit (.nat n) => do
+        if n > 0xffffffff then return none
+        pure (scalar s!"{n}##")
+      | .const n _ args => do
+        if let some (self,env,tail,r) := st.recResult then
+          if n == self then
+            unless depth == 0 && !st.usedRec do return none
+            let #[.fvar a,.fvar b] := args | return none
+            unless a == env && b == tail do return none
+            next := {st with usedRec := true, ops := st.ops.push "recurse"}
+            pure r
+          else
+            let some (s,v) ← planCall n args st depth | return none
+            next := s
+            pure v
+        else
+          let some (s,v) ← planCall n args st depth | return none
+          next := s
+          pure v
+      | _ => return none
+    planFold k {next with vars := next.vars.insert d.fvarId val} depth
+  | _ => return none
+
+private partial def planCall (n : Name) (args : Array (Arg .pure)) (st : FoldPlan) (depth : Nat) :
+    EmitM (Option (FoldPlan × SmallValue)) := do
+  let some vs := foldArgs st args | return none
+  if n == `Nat.add || n == `Nat.mul then
+    let #[⟨none,#[x]⟩,⟨none,#[y]⟩] := vs | return none
+    let z := s!"r{st.ops.size}#"
+    let op := if n == `Nat.mul then s!"timesWord2# {x} {y} of \{ (# 0##, {z} #)"
+              else s!"addWordC# {x} {y} of \{ (# {z}, 0# #)"
+    let addField := if n == `Nat.add && st.ops == #["recurse"] then
+        if x == "s0#" && y != x then some y else if y == "s0#" && x != y then some x else none
+      else none
+    return some ({st with ops := st.ops.push op, addField}, scalar z)
+  if let some (.ctorInfo info) := (← getEnv).find? n then
+    unless info.numParams == 0 && info.numFields == vs.size &&
+        (← ctorFieldTys n).all (· == "ZNat") do return none
+    let mut fs := #[]
+    for v in vs do
+      let ⟨none,#[x]⟩ := v | return none
+      fs := fs.push x
+    return some (st, ⟨some n, fs⟩)
+  if depth != 0 then return none
+  let some d ← monoDecl? n | return none
+  let .code body := d.value | return none
+  unless d.params.size == vs.size do return none
+  let mut vars := {}
+  for p in d.params, v in vs do vars := Std.HashMap.insert vars p.fvarId v
+  let some (s,v) ← planFold body {st with vars} 1 | return none
+  return some ({s with vars := st.vars}, v)
+end
+
+private def wordTuple (xs : Array String) : String :=
+  "(# " ++ ", ".intercalate xs.toList ++ " #)"
+
+private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
+    (ret : String) : EmitM (Option String) := do
+  if (← get).fast then return none
+  let #[env,w] := d.params | return none
+  let .cases cs := body | return none
+  unless cs.discr == w.fvarId do return none
+  let #[.alt nil #[] base, .alt cons #[key,tail] step] := cs.alts | return none
+  let .let read (.cases fields) := step | return none
+  let .const getEntry _ #[.fvar t,.fvar i] := read.value | return none
+  unless t == env.fvarId && i == key.fvarId && fields.discr == read.fvarId do return none
+  let #[.alt record params combine] := fields.alts | return none
+  let some helper ← monoDecl? getEntry | return none
+  let .code lookupBody := helper.value | return none
+  let some entry ← indexCtor? helper lookupBody | return none
+  unless (← hsTyM w.type) == typeName cs.typeName &&
+      (← declRetM helper) == typeName fields.typeName do return none
+  let #[a,b] := helper.params | return none
+  unless (← hsTyM a.type) == (← hsTyM env.type) && (← hsTyM b.type) == "ZNat" &&
+      (← ctorFieldTys cons) == ["ZNat", ← hsTyM w.type] &&
+      (← ctorFieldTys record) == List.replicate params.size "ZNat" do return none
+  let some (init,v) ← planFold base {} | return none
+  let size := v.fields.size
+  unless init.ops.isEmpty && size > 0 && size <= 12 do return none
+  if let some n := v.ctor then
+    let .ctor _ _ ty _ ← resolve n d.type | return none
+    unless ty == ret do return none
+  else unless ret == "ZNat" do return none
+  let recVars := (Array.range size).map fun j => s!"s{j}#"
+  let mut st : FoldPlan := {recResult := some (d.name,t,tail.fvarId,{v with fields := recVars})}
+  let mut pats := #[]
+  for p in params, j in [:params.size] do
+    let x := s!"f{j}#"
+    st := {st with vars := st.vars.insert p.fvarId (scalar x)}
+    pats := pats.push (if useCount p.fvarId combine == 0 then "_" else s!"(NS {x})")
+  let some (plan,out) ← planFold combine st | return none
+  unless plan.usedRec && out.ctor == v.ctor && out.fields.size == size do return none
+  -- For a scalar sum, associativity allows a strict tail loop. Carry or
+  -- a large field still restarts from the original argument, not the suffix.
+  if let some field := plan.addField then
+    if plan.ops.size == 2 && out.ctor.isNone && out.fields == #["r1#"] then
+      let fail := "big_" ++ fnName d.name ++ " " ++ " ".intercalate ps.toList
+      -- Pull two invariant entries out of the loop. Beyond them, pass the
+      -- remaining table and residual index to the unmodified lookup.
+      if let some j := (Array.range params.size).find? (fun j => field == s!"f{j}#") then
+        let pat := fun x =>
+          let fields := (Array.replicate params.size "_").set! j s!"(NS {x})"
+          s!"({ctorName record} {" ".intercalate fields.toList})"
+        let start := s!"{entry} {pat "x"} ({entry} {pat "y"} xs)"
+        return some <| s!"case {ps[0]!} of \{ {start} -> go x y xs {ps[1]!} {v.fields[0]!}; _ -> {fail} }\n" ++
+          s!"  where\n    go _ _ _ {ctorName nil} acc = NS acc\n" ++
+          s!"    go x y xs ({ctorName cons} key rest) acc =\n" ++
+          "      let step delta = case addWordC# delta acc of\n" ++
+          s!"            (# r, 0# #) -> go x y xs rest r\n            _ -> {fail}\n" ++
+          "      in case key of\n        NS 0## -> step x\n        NS 1## -> step y\n" ++
+          s!"        NS i -> case big_{fnName getEntry} xs (NS (minusWord# i 2##)) of\n" ++
+          s!"          {pat "z"} -> step z\n          _ -> {fail}\n        _ -> {fail}"
+      return some <| s!"go {ps[1]!} {v.fields[0]!}\n  where\n" ++
+        s!"    go {ctorName nil} acc = NS acc\n" ++
+        s!"    go ({ctorName cons} key rest) acc = case {fnName getEntry} {ps[0]!} key of \{\n" ++
+        s!"      {ctorName record} {" ".intercalate pats.toList} -> case addWordC# {field} acc of \{\n" ++
+        s!"        (# r, 0# #) -> go rest r; _ -> {fail} }; _ -> {fail} }"
+  let ok := fun xs => wordTuple (#["1##"] ++ xs)
+  let bad := wordTuple (Array.replicate (size+1) "0##")
+  let mut expr := ok out.fields
+  for op in plan.ops.reverse do
+    let test := if op == "recurse" then s!"go rest of \{ {ok recVars}" else op
+    expr := s!"case {test} ->\n        {expr}; _ -> {bad} }"
+  let boxed := " ".intercalate (recVars.toList.map fun x => s!"(NS {x})")
+  let result := match v.ctor with | some n => ctorName n ++ " " ++ boxed | none => boxed
+  let args := " ".intercalate ps.toList
+  let slow := "big_" ++ fnName d.name
+  return some <| s!"case go {ps[1]!} of \{ {ok recVars} -> {result}; _ -> {slow} {args} }\n" ++
+    s!"  where\n    go {ctorName nil} = {ok v.fields}\n" ++
+    s!"    go ({ctorName cons} key rest) = case {fnName getEntry} {ps[0]!} key of \{\n" ++
+    s!"      {ctorName record} {" ".intercalate pats.toList} ->\n        {expr}; _ -> {bad} }"
+
 /-- Print one declaration as a typed Haskell function. -/
 def hsDecl (d : Decl .pure) : EmitM String := do
   let .code body := d.value | return ""
@@ -1551,6 +1814,17 @@ def hsDecl (d : Decl .pure) : EmitM String := do
   -- A `ZNat`/`Word` parameter is always an evaluated value (every `let` is strict). The bang tells GHC to
   -- pass it unboxed even when the function returns it as it is (a loop whose accumulator is the result).
   let bps := bangWords ptys ps
+  let args := " ".intercalate bps.toList
+  let fallback := s!"big_{n} :: {sig}\nbig_{n} {args} =\n  let \{ {n} = big_{n} } in\n  {text}\n"
+  unless (← get).fast do
+    if let some cons ← indexCtor? d body then
+      modify fun s => {s with usesWordKernels := true}
+      return indexWorker n sig cons ++ fallback
+    if let some worker ← smallFold? d body ps ret then
+      modify fun s => {s with usesWordKernels := true}
+      -- Inline the wrapper so a caller can consume record fields directly.
+      let pragma := if ret == "ZNat" then "" else s!"\{-# INLINE {n} #-}\n"
+      return s!"{pragma}{n} :: {sig}\n{n} {args} =\n  {worker}\n\n{fallback}"
   let some h ← hoistPlan d body
     | return s!"{n} :: {sig}\n{n} {" ".intercalate bps.toList} =\n{pad 1}{text}\n"
   -- A loop over an unshared array: `n` checks once that the array is a live buffer and runs the worker on
@@ -1758,14 +2032,17 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let fixedWidth := hs.any fun h => h.splitOn "\n" |>.any fun l =>
       l.startsWith "z_" && (l.splitOn " :: ").length > 1 && (l.splitOn "Word").length > 1
     let cbvFlag := if fixedWidth then [] else ["{-# OPTIONS_GHC -fworker-wrapper-cbv #-}"]
-    let header := "\n".intercalate ([
+    let kernels := (← get).usesWordKernels
+    let extensions := if kernels then ["{-# LANGUAGE MagicHash, UnboxedTuples #-}"] else []
+    let imports := if kernels then ["import GHC.Exts (timesWord2#, addWordC#, minusWord#)", "import GHC.Num.Natural (Natural(NS))"] else []
+    let header := "\n".intercalate (extensions ++ [
       "{-# LANGUAGE BangPatterns, ScopedTypeVariables, KindSignatures #-}",
       "{-# OPTIONS_GHC -Wno-unused-matches -Wno-unused-imports #-}",
       -- GHC 9.14.1's Float Inwards pass can produce an ill-scoped coercion variable on code full of
       -- casts (found by -dcore-lint; the compiler then panics in StgToCmm). It costs nothing measurable here.
       "{-# OPTIONS_GHC -fno-float-in #-}"] ++ cbvFlag ++ ownFlags ++ [
       "-- Generated by leanzempic. Do not edit.",
-      s!"module {modName} where", "",
+      s!"module {modName} where", ""] ++ imports ++ [
       "import Zempic.Runtime", s!"import {natMod}", "import Zempic.List", "import Zempic.UInt", "import Zempic.Prims",
       "import Data.Word (Word8, Word16, Word32, Word64)", "import Data.Kind (Type)",
       "import Zempic.Arr (HB, aHoist8, aHoist16, aHoist32, aHoist64, aHoistW, aHoistBool)", "", ""])
