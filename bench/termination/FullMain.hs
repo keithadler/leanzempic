@@ -2,7 +2,7 @@
 module Main where
 
 import FullCheck (ZT_StrW(..), ZT_TableC(..), ZT_SystemR(..), ZT_Candidates(..),
-                  ZT_Coeff(..), ZT_PlanW(..), ZT_Scorer(..), ZT_LoopW(..), ZT_PathW(..), z_Loops_check, ZT_Three_Tables(..), ZT_Three_Matrix(..), z_replayW, z_searchC)
+                  ZT_Coeff(..), ZT_PlanW(..), ZT_Scorer(..), ZT_BlockTable(..), ZT_LoopW(..), ZT_PathW(..), z_Loops_check, ZT_Three_Tables(..), ZT_Three_Matrix(..), z_replayW, z_searchC)
 import Data.List (transpose)
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
@@ -165,6 +165,20 @@ loopCheck rules (ZC_LoopW_mk start left right path) =
 replay :: ZT_SystemR -> ZT_PlanW -> Bool
 replay ZC_SystemR_done ZC_PlanW_finish = True
 replay _ ZC_PlanW_finish = False
+replay rules (ZC_PlanW_block rev (ZC_BlockTable_mk m n edges costs scales)) = checkRules rules
+  where
+    run !q !v !p ZC_StrW_endW = (q,v,p)
+    run !q !v !p (ZC_StrW_sym a w) =
+      let k = q*(n+1) + a `mod` (n+1)
+      in run (atN edges k `mod` (m+1)) (v+p*atN costs k) (p*(1+atN scales k)) w
+    orient = if rev then mirror else id
+    checkRules ZC_SystemR_done = True
+    checkRules (ZC_SystemR_add l r rest) =
+      let check q =
+            let (i,x,p) = run q 0 1 (orient l)
+                (j,y,t) = run q 0 1 (orient r)
+            in i==j && x>y && p>=t
+      in all check [0..m] && checkRules rest
 replay rules (ZC_PlanW_state rev t) = score rev t rules
 replay rules (ZC_PlanW_graph rev t) =
   manual (if rev then backwards rules else rules) True (ZC_Candidates_more t ZC_Candidates_stop) == 1
@@ -232,6 +246,9 @@ readPlan s =
   let (stage,more) = break (==';') s
       next = if null more then ZC_PlanW_finish else readPlan (drop 1 more)
   in case words stage of
+    [flag,m,n,e,c,f] | flag `elem` ["U","V"] && null more && (read m::Natural)>0 && (read n::Natural)>0 ->
+      ZC_PlanW_block (flag=="V") (ZC_BlockTable_mk (read m-1) (read n-1)
+                                   (wordOf e) (wordOf c) (wordOf f))
     ["J",token] -> ZC_PlanW_arctic (wordOf token) next
     flag:tokens | flag `elem` ["R","F"] -> ZC_PlanW_stage (flag=="R") (table tokens) next
     flag:tokens | flag `elem` ["C","B"] -> ZC_PlanW_cube (flag=="B") (cubeTable tokens) next

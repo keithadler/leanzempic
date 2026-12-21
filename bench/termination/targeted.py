@@ -4,6 +4,7 @@ from collections import Counter
 import time
 from plans import replay
 from automata import verify
+import block
 from tpdb import DB
 
 TARGET = {"Gebhardt_06","Secret_05_SRS","Secret_06_SRS","Waldmann_06_SRS",
@@ -111,10 +112,10 @@ def discover(out,systems,prior):
     for cap,weight in [(110000,14),(145000,1)]:
         results=refine(out,cap,weight,lines,results)
     (out/"refined.raw").write_text("\n".join(results)+"\n")
-    assemble(out,systems)
+    assemble(out,systems,prior)
 
 
-def assemble(out,systems):
+def assemble(out,systems,prior):
     def load(name):
         return (out/name).read_text().splitlines()
     methods=[]
@@ -144,6 +145,10 @@ def assemble(out,systems):
                     len(w)<=4 and max(w,default=0)<7 for pair in rs for w in pair):
                 if replay(rs,proposal()):
                     candidate,label=proposal(),"arctic"
+        if label=="unknown" and loop=="-" and not prior[len(methods)]:
+            cert=block.solve(rs)
+            if cert:
+                candidate,label=cert,"block"
         trace=expand(rs,loop)
         if trace!="-":
             if label!="unknown" or not loop_ok(rs,trace):
@@ -162,6 +167,8 @@ def validate(path,systems,loop):
     for rs,line in zip(systems,path.read_text().splitlines(),strict=True):
         if loop:
             ok=loop_ok(rs,line)
+        elif line.startswith(("U ","V ")):
+            ok=block.verify(rs,line)
         elif line.startswith(("S ","T ")):
             ok=verify(rs,line)
         else:

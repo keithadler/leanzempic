@@ -95,6 +95,19 @@ def main(path):
         ([(A,B)], unsafe, 0),
         ([(A,A)], scalar, 0),
         ([(A,B)], f"S 1 2 1 0,0 {2**100},0 0", 1)]
+    # Group pairs of A from the right. Every pair triples the weight of
+    # subsequent B symbols. Test direction, equality and continuation safety.
+    blocks = "V 2 2 1,0,0,0 0,1,0,1 0,0,2,0"
+    pair = (A+B+A+A,A+A+A+B+A+B)
+    scores.extend([
+        ([pair],blocks,1),
+        ([pair],"U"+blocks[1:],0),
+        ([pair[::-1]],blocks,0),
+        ([pair],blocks[:-3]+"1,0",0),
+        ([(A,B)],"U 2 2 1,0,1,0 1,0,1,0 0,0,0,0",0),
+        ([(A,B)],"U 1 2 0,0 1,0 0,1",0),
+        ([(A,B)],"U 2 2 0,0,0,0 1,0,0,1 0,0,0,0",0),
+        ([(A,B)],f"U 1 2 0,0 {2**100},0 {2**100},0",1)])
     from arctic import proposal
     arc = proposal()
     marked = ((5,0), A)
@@ -125,7 +138,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("59 hand-labeled checks passed for every implementation and oracle")
+    print("67 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

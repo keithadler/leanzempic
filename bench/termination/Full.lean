@@ -917,7 +917,82 @@ theorem liftStage (h : valid t rs = true) (wf : WellFounded (StepW (keep rs))) :
 
 end Arctic
 
+
+-- Each edge maps a continuation score x to cost + (scale + 1) * x.
+-- Matching exit states make the continuation identical on both sides.
+structure BlockTable where
+  states : Nat
+  letters : Nat
+  edges : StrW
+  costs : StrW
+  scales : StrW
+
+namespace Block
+open Scoring
+def edge (t : BlockTable) (q a : Nat) := q*(t.letters+1) + a%(t.letters+1)
+def nextQ (t : BlockTable) (q a : Nat) :=
+  getN t.edges (edge t q a) % (t.states+1)
+def cost (t : BlockTable) (q a : Nat) := getN t.costs (edge t q a)
+
+def scale (t : BlockTable) (q a : Nat) := getN t.scales (edge t q a) + 1
+
+def flow (t : BlockTable) (q : Nat) : StrW → Flow
+  | .endW => ⟨q,1,0⟩
+  | .sym a w =>
+    let rest := flow t (nextQ t q a) w
+    ⟨rest.q,(scale t q a)*rest.mul,cost t q a+(scale t q a)*rest.val⟩
+
+def safe (t : BlockTable) : SystemR → Bool
+  | .done => true
+  | .add l r rest =>
+    allN (fun q =>
+      let x := flow t q l
+      let y := flow t q r
+      decide (y.mul ≤ x.mul) && (decide (y.q = x.q) && decide (y.val < x.val)))
+      (t.states+1) && safe t rest
+
+
+variable {t : BlockTable} {q : Nat} {rs : SystemR} {r l : StrW}
+
+theorem appendVal (t : BlockTable) (q : Nat) (w s : StrW) :
+    (flow t q (appW w s)).val =
+      (flow t q w).val + (flow t q w).mul * (flow t (flow t q w).q s).val := by
+  induction w generalizing q with
+  | endW => simp [flow,appW]
+  | sym a w ih => simp only [appW,flow,ih,Nat.mul_add,Nat.mul_assoc,Nat.add_assoc]
+
+theorem oriented (ok : safe t rs = true) (mem : HasRule rs l r) (hq : q < t.states+1) :
+    let x := flow t q l
+    let y := flow t q r
+    y.mul ≤ x.mul ∧ y.q = x.q ∧ y.val < x.val := by
+  induction mem with
+  | here =>
+    simp only [safe,Bool.and_eq_true] at ok
+    simpa only [Bool.and_eq_true,decide_eq_true_eq] using selectN ok.1 hq
+  | later _ ih =>
+    simp only [safe,Bool.and_eq_true] at ok
+    exact ih ok.2
+
+theorem drop (ok : safe t rs = true) (h : StepW rs r l) (hq : q < t.states+1) :
+    (flow t q r).val < (flow t q l).val := by
+  induction h generalizing q with
+  | @root l r s mem =>
+    obtain ⟨hm,he,hv⟩ := oriented ok mem hq
+    have more := Nat.mul_le_mul_right (flow t (flow t q l).q s).val hm
+    rw [appendVal,appendVal,he]
+    omega
+  | @under u v i _ ih =>
+    simp only [flow]
+    exact Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_left
+      (ih (q := nextQ t q i) (Nat.mod_lt _ (Nat.succ_pos _))) (Nat.succ_pos _)) _
+
+theorem sound (ok : safe t rs = true) : WellFounded (StepW rs) := by
+  apply Subrelation.wf _ (measure fun w => (flow t 0 w).val).wf
+  exact fun h => drop ok h (Nat.succ_pos _)
+end Block
+
 inductive PlanW where
+  | block (rev : Bool) (t : BlockTable)
   | arctic (t : StrW) (rest : PlanW)
   | state (rev : Bool) (t : Scorer)
   | cube (rev : Bool) (t : Three.Tables) (rest : PlanW)
@@ -937,6 +1012,7 @@ def replayW (rs : SystemR) : PlanW → Bool
   | .cube rev t rest =>
     let sys := if rev then flipR rs else rs
     Three.weakAll t sys && replayW (Three.keep t sys) rest
+  | .block rev t => Block.safe t (if rev then flipR rs else rs)
   | .state rev t => Scoring.valid t (if rev then flipR rs else rs)
   | .graph rev t => accepts t true (if rev then flipR rs else rs)
 
@@ -968,6 +1044,10 @@ theorem sound {p : PlanW} (ok : replayW rs p = true) : WellFounded (StepW rs) :=
     cases rev
     · exact wf
     · exact unflip wf
+  | block rev t =>
+    cases rev
+    · exact Block.sound (t := t) ok
+    · exact unflip (Block.sound (t := t) ok)
   | state rev t =>
     cases rev
     · exact Scoring.sound (t := t) ok
@@ -1107,7 +1187,13 @@ def readPlan (line : String) : IO PlanW := do
   if line == "-" then return plan
   for stage in (line.splitOn ";").reverse do
     let flag :: tokens := stage.splitOn " " | throw (IO.userError "bad stage")
-    if flag == "S" || flag == "T" then
+    if flag == "U" || flag == "V" then
+      let .finish := plan | throw (IO.userError "block must be last")
+      let [m,n,e,c,f] := tokens | throw (IO.userError "bad block table")
+      let [some (m+1),some (n+1)] := [m,n].map String.toNat?
+        | throw (IO.userError "bad dimensions")
+      plan := .block (flag == "V") ⟨m,n,← readW e,← readW c,← readW f⟩
+    else if flag == "S" || flag == "T" then
       let .finish := plan | throw (IO.userError "score must be last")
       let [m,n,b,e,c,g] := tokens | throw (IO.userError "bad score")
       let [some (m+1),some (n+1),some (b+1)] := [m,n,b].map String.toNat?

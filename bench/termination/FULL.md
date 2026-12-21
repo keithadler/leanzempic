@@ -2,7 +2,66 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Wenzel_16 and Yolcu_21
+## Wenzel_16 with affine automata
+
+We certified **120 of 226** previously undecided Wenzel systems, plus two each in
+Trafo_06 and Zantema_04. All 641 earlier verdicts were retained. The full set now has
+665 termination proofs, 100 nontermination proofs and 893 undecided systems.
+Coverage rose from 38.66% to 46.14%. The HTML report also preserves the earlier
+410-system baseline for comparison across all searches.
+
+![Checking times and coverage gains](benchmark.png)
+
+### Why a longer word can score less
+
+In witness `1266`, the rule replaces `aaabaaaa` with `aaaaaaabaaab`.
+Read right to left. Start with weight 1. Each complete group of four consecutive
+a's multiplies the weight by 14. Each b adds the current weight to the score and
+resets the count of a's. The left side scores 14 and the right side scores 2.
+Both leave three unmatched a's and weight 14. The same strict decrease holds
+for all four possible starting counts, including when a group crosses a boundary.
+
+[The search](block.py) tries patterns from a shortest left side in both
+directions. It varies the state after a match and selects a transition to
+increase the multiplier. It tries simple letter counts before solving linear
+inequalities for nonnegative transition costs. Search failure leaves 106
+Wenzel systems undecided.
+
+A `U` (forward) or `V` (reverse) proposal gives the state count, alphabet size
+and three row-major tables of destinations, costs and scale increments.
+Each edge maps the remaining score x to cost + (1 + increment) × x.
+For every rule and starting state, the checker requires equal exit states,
+a strictly larger left score and a left multiplier at least as large as the
+right one. A suffix therefore cannot cancel the decrease. Positive multipliers
+preserve it under any prefix. Lean proves this in `Block.sound`.
+The executable translations and parsers are tested separately.
+
+### Median checking times in milliseconds
+
+All engines agreed with the reference across seven measured rounds after
+one warmup. We rotated engine order and excluded discovery, parsing and
+startup. Each of the 765 witnesses passed individual replay against reimported
+XML on all three engines. All 67 regression cases passed.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 164.66 | 168.81 | 436.47 |
+| Polynomial | 448.05 | 176.52 | 452.24 |
+| Triangular matrix | 189.62 | 131.19 | 377.85 |
+| Dependency pairs | 415.24 | 411.13 | 1,002.36 |
+| 2D plans | 67.61 | 99.34 | 85.66 |
+| Extended plans | 501.49 | 192.45 | 220.54 |
+| Targeted plans | 184.67 | 74.54 | 100.07 |
+| Loop checks | 6.15 | 0.29 | 0.76 |
+| Combined | 1,950.84 | 1,329.44 | 2,632.65 |
+
+Combined totals are medians of round sums. Individual rounds ranged from
+1,925 to 2,579 ms for native Lean, 1,229 to 1,494 ms for generated Haskell
+and 2,481 to 3,717 ms for handwritten Haskell. These numbers describe the
+eight workloads together. The targeted plans include other certificate
+types alongside affine automata.
+
+## Previous Wenzel_16 and Yolcu_21 run
 
 **641 of 1,658 systems certified (38.66%).** We retained all 640 previous
 verdicts and certified termination for Yolcu_21/farkas.xml. That gives
@@ -279,6 +338,8 @@ python3 -B bench/termination/full.py --replay
 python3 -B bench/termination/witnesses.py
 python3 -B bench/termination/summarize.py
 python3 -B bench/termination/report.py
+# Optional README graphic (requires rsvg-convert)
+python3 -B bench/termination/chart.py
 ```
 
 The recorded proposals are aligned by sorted XML path, one line per system.
