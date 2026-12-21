@@ -13,15 +13,15 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 On all **1,658 TPDB standard string rewriting systems**, native Lean, Leanzempic and
 handwritten Haskell agreed with the independent reference. The checker certified
-**686 terminating systems and 100 nonterminating systems**. The other 872 remain undecided.
-The latest search certified 21 more Wenzel_16 systems, bringing that family to
-**141 of 226** and overall coverage to **786 of 1,658 (47.41%)**.
+**699 terminating systems and 100 nonterminating systems**. The other 859 remain undecided.
+The latest search certified 13 more Wenzel_16 systems, bringing that family to
+**154 of 226** and overall coverage to **799 of 1,658 (48.19%)**.
 
 ![Median times and coverage across all 1,658 systems](bench/termination/benchmark.png)
 
 | Median time for eight checking workloads | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Apple M3, seven rounds after warmup | 2,306.93 ms | 1,673.37 ms | 3,133.36 ms |
+| Apple M3, seven rounds after warmup | 2,075.69 ms | 1,461.86 ms | 2,717.15 ms |
 
 These timings exclude certificate discovery, parsing and startup.
 [Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).

@@ -118,6 +118,14 @@ def main(path):
     if 0 not in lifted:
         raise ValueError("substitution lost the identity mapping")
     scores.extend([([pair],lifted[0],1),([pair[::-1]],lifted[0],0)])
+    # Compile the two-state substitution into a product table and test
+    # it without consulting the search machinery during replay.
+    import contextual
+    product = contextual.find({0:[pair],1:[(A,A)]}, [blocks], OUT/"parser", 2, 2, 1)
+    if set(product)!={0}:
+        raise ValueError("contextual proposal disagrees with fixtures")
+    scores.extend([([pair],product[0],1), ([pair[::-1]],product[0],0),
+                   ([(A,A)],product[0],0)])
     from arctic import proposal
     arc = proposal()
     marked = ((5,0), A)
@@ -148,7 +156,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("69 hand-labeled checks passed for every implementation and oracle")
+    print("72 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

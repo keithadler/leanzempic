@@ -2,15 +2,67 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Searching the remaining 106 Wenzel_16 systems
+## Context-dependent substitutions for Wenzel_16
+
+Of the 85 Wenzel systems that were previously undecided, 13 now have
+termination certificates. **154 of 226** are certified and 72 remain
+undecided under these methods. All 786 prior verdicts were retained.
+Across all 1,658 systems there are **799 certificates (48.19%)**,
+including 699 termination proofs and 100 nontermination proofs.
+The remaining 859 systems are undecided.
+
+![Checking times and coverage gains over 786 certificates](benchmark.png)
+
+### How the search works
+
+Previously each input letter always represented the same word. A
+[small parser](parser.cpp) can instead choose the word based on its
+current state. For example, it can distinguish an a immediately after
+a b from another a in a run. Eleven certificates used two parser states
+and two used a three-state counter that resets on one letter.
+
+[The table builder](contextual.py) combines the parser state and the
+state of an existing affine machine into one index. It composes costs
+and multipliers with exact integers, then writes an ordinary U or V
+certificate for the original rule. The floating-point parser search
+can miss solutions. Its output is untrusted and each table must satisfy
+the existing Block.sound conditions. The saved certificates replay
+independently of the search.
+
+### Measured checking times in milliseconds
+
+Seven measured rounds after one warmup, rotating engine order.
+The total is the median of round sums. Timings exclude discovery,
+input parsing and process startup. All three engines agreed with
+the Python reference on every result mask. All 799 exported witnesses
+passed separate replay against reimported XML. All 72 regression
+cases passed.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 163.68 | 210.44 | 434.95 |
+| Polynomial | 472.32 | 218.04 | 434.07 |
+| Triangular matrix | 205.04 | 155.37 | 355.43 |
+| Dependency pairs | 447.73 | 455.61 | 1,052.13 |
+| 2D plans | 73.22 | 105.79 | 96.09 |
+| Extended plans | 550.24 | 253.43 | 222.18 |
+| Targeted plans | 194.83 | 92.28 | 100.79 |
+| Loop checks | 6.07 | 0.34 | 0.84 |
+| Combined | 2,075.69 | 1,461.86 | 2,717.15 |
+
+| Engine | Fastest round (ms) | Slowest round (ms) |
+|---|---:|---:|
+| Native Lean | 1,920.96 | 2,932.12 |
+| Leanzempic | 1,243.43 | 1,963.66 |
+| Handwritten Haskell | 2,495.09 | 2,939.29 |
+
+## Previous search on 106 Wenzel_16 systems
 
 We retained all 765 previous verdicts and found 21 additional termination
 certificates in Wenzel_16. Family coverage increased from 120 to **141 of 226**.
 The remaining 85 Wenzel systems are undecided by these methods. Across all
 families we certified **786 of 1,658 (47.41%)**, including 686 termination
 proofs and 100 nontermination proofs. There are 872 undecided systems.
-
-![Median checking times and changes since the 765-system run](benchmark.png)
 
 ### Searching and transferring automata
 

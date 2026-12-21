@@ -18,3 +18,4 @@ c++ -O3 -std=c++17 bench/termination/priority.cpp -o build/termination/full/prio
 c++ -O3 -std=c++17 bench/termination/cycles.cpp -o build/termination/full/cycles
 c++ -O3 -std=c++17 bench/termination/affine.cpp -o build/termination/full/affine
 c++ -O3 -std=c++17 bench/termination/substitute.cpp -o build/termination/full/substitute
+c++ -O3 -std=c++17 bench/termination/parser.cpp -o build/termination/full/parser

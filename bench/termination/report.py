@@ -9,7 +9,7 @@ from full import OUT, REV, METHODS
 NAMES = dict(zip(METHODS, ["Additive", "Polynomial", "2D triangular", "Dependency pairs",
                            "2D plans", "Extended plans", "New termination checks", "Loop checks"]))
 NAMES["total"] = "Combined"
-LABELS = {"transfer":"Automaton substitution", "block":"Affine automaton", "arctic":"Max-plus marker", "prior":"Earlier plan", "cube":"3D stages", "tune3":"3D tuning",
+LABELS = {"context":"Context-dependent substitution", "transfer":"Automaton substitution", "block":"Affine automaton", "arctic":"Max-plus marker", "prior":"Earlier plan", "cube":"3D stages", "tune3":"3D tuning",
           "deep":"3D refinement", "graph":"Dependency graph", "linear":"Linear constraints",
           "tune":"2D tuning", "automaton":"Finite-state score", "matrix":"New 3D search", "loop":"Loop trace", "unknown":"Undecided"}
 

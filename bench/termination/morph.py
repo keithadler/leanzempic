@@ -69,3 +69,5 @@ def refine(out,systems,methods,proposals):
     for i,cert in transfer(systems,seeds,out,binary=5,ternary=3).items():
         methods[i]='transfer'
         proposals[i]=cert
+    import contextual
+    contextual.refine(out, systems, seeds, methods, proposals)
