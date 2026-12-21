@@ -5,26 +5,24 @@
 <text x="54" y="188" font-size="28" fill="#f1f5f9" font-weight="600">Median time • lower is faster</text>
 <text x="865" y="188" font-size="28" fill="#f1f5f9" font-weight="600">Certificate coverage</text>
 <text x="54" y="250" font-size="25" fill="#f1f5f9" font-weight="400">Leanzempic</text>
-<rect x="311" y="229" width="181.77" height="24" rx="5" fill="#2dd4bf"/>
-<text x="697" y="250" font-size="25" fill="#f1f5f9" font-weight="600">1.236 s</text>
+<rect x="311" y="229" width="168.64" height="24" rx="5" fill="#2dd4bf"/>
+<text x="697" y="250" font-size="25" fill="#f1f5f9" font-weight="600">0.750 s</text>
 <text x="54" y="318" font-size="25" fill="#f1f5f9" font-weight="400">Native Lean</text>
-<rect x="311" y="297" width="281.76" height="24" rx="5" fill="#91baff"/>
-<text x="697" y="318" font-size="25" fill="#f1f5f9" font-weight="600">1.916 s</text>
+<rect x="311" y="297" width="290.88" height="24" rx="5" fill="#91baff"/>
+<text x="697" y="318" font-size="25" fill="#f1f5f9" font-weight="600">1.293 s</text>
 <text x="54" y="386" font-size="25" fill="#f1f5f9" font-weight="400">Handwritten Haskell</text>
 <rect x="311" y="365" width="365.00" height="24" rx="5" fill="#91baff"/>
-<text x="697" y="386" font-size="25" fill="#f1f5f9" font-weight="600">2.482 s</text>
+<text x="697" y="386" font-size="25" fill="#f1f5f9" font-weight="600">1.623 s</text>
 <text x="865" y="247" font-size="25" fill="#f1f5f9" font-weight="400">Wenzel_16</text>
 <text x="1050" y="247" font-size="25" fill="#f1f5f9" font-weight="600">158 / 226</text>
-<text x="1275" y="247" font-size="25" fill="#2dd4bf" font-weight="600">+4</text>
+<text x="1275" y="247" font-size="25" fill="#2dd4bf" font-weight="600">69.91%</text>
 <rect x="865" y="266" width="496.00" height="24" rx="5" fill="#334155"/>
 <rect x="865" y="266" width="346.76" height="24" rx="5" fill="#2dd4bf"/>
-<rect x="865" y="266" width="337.98" height="24" rx="5" fill="#91baff"/>
 <text x="865" y="353" font-size="25" fill="#f1f5f9" font-weight="400">All families</text>
 <text x="1050" y="353" font-size="25" fill="#f1f5f9" font-weight="600">804 / 1,658</text>
-<text x="1275" y="353" font-size="25" fill="#2dd4bf" font-weight="600">+5</text>
+<text x="1275" y="353" font-size="25" fill="#2dd4bf" font-weight="600">48.49%</text>
 <rect x="865" y="372" width="496.00" height="24" rx="5" fill="#334155"/>
 <rect x="865" y="372" width="240.52" height="24" rx="5" fill="#2dd4bf"/>
-<rect x="865" y="372" width="239.03" height="24" rx="5" fill="#91baff"/>
 <text x="54" y="467" font-size="23" fill="#afbed3" font-weight="400">Seven rounds after warmup. Timings exclude search, parsing and startup.</text>
-<text x="54" y="504" font-size="23" fill="#afbed3" font-weight="400">Coverage includes termination and nontermination. Teal shows additional certificates from the second parser pass.</text>
+<text x="54" y="504" font-size="23" fill="#afbed3" font-weight="400">All three implementations checked the same candidates across eight workloads. Coverage includes nontermination.</text>
 </svg>

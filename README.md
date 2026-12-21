@@ -21,9 +21,11 @@ The latest search added four Wenzel_16 certificates and one Zantema_04 certifica
 
 | Median time for eight checking workloads | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Apple M3, seven rounds after warmup | 1,915.83 ms | 1,235.96 ms | 2,481.79 ms |
+| Apple M3, seven rounds after warmup | 1,293.22 | 749.75 | 1,622.74 |
 
-These timings exclude certificate discovery, parsing and startup.
+The optimized checker reduced Leanzempic’s median checking time by **39.3%**
+from 1,235.96 ms on identical candidates. The change is in the checker shared
+by Lean and Leanzempic. These timings exclude certificate discovery, parsing and startup.
 [Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).
 
 ### Compiler benchmarks

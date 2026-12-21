@@ -37,6 +37,11 @@ def main(path):
     test(path, "dp", [ZERO, (0,0,1,0,0,0)], [([(A,B)], 0)])
     test(path, "additive", [ZERO]*25 + [(0,0,2**100,0,0,0)],
          [([((25,), A)], 1), ([(A,(25,))], 0)])
+    # Equal weights require a strict marked decrease at every defined head.
+    big = 2**100
+    test(path, "dp", [(0,0,big,0,2,1), (0,0,big,0,2,0), ZERO], [
+        ([(A+B,C+B+B),(B,())], 1), ([(A+B,C+A+B)], 0),
+        ([(A+B,B+A),(B,())], 1), ([(A,B+B)], 0)])
     # abc-style elimination: first remove a → bb by counting a, then b → ε.
     first = "F 0,0,1,0,0,1 0,0,0,0,0,1"
     second = "F 0,0,0,0,0,1 0,0,1,0,0,1"
@@ -163,7 +168,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("74 hand-labeled checks passed for every implementation and oracle")
+    print("78 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,34 @@ manual rules dp = search
   where
     search ZC_Candidates_stop = 0
     search (ZC_Candidates_more t ts) =
-      2 * search ts + if verify t rules then 1 else 0
+      2 * search ts + if check t then 1 else 0
+    check t | additive t = scalar t rules
+            | otherwise = verify t rules
+    additive ZC_TableC_empty = True
+    additive (ZC_TableC_entry (ZC_Coeff_mk 0 0 _ 0 _ _) rest) = additive rest
+    additive _ = False
+    weight t = go 0
+      where
+        go !acc ZC_StrW_endW = acc
+        go !acc (ZC_StrW_sym i w) = case coeff t i of
+          ZC_Coeff_mk _ _ u _ _ _ -> go (acc+u) w
+    scalar _ ZC_SystemR_done = True
+    scalar _ (ZC_SystemR_add ZC_StrW_endW _ _) = False
+    scalar t (ZC_SystemR_add (ZC_StrW_sym i w) r rest) =
+      let ZC_Coeff_mk _ _ u _ m d = coeff t i
+          !suffix = weight t w
+          !right = weight t r
+          !left = u + suffix
+          valid | dp = left >= right && scanPairs t m (m*suffix+d) right r
+                | otherwise = left > right
+      in valid && scalar t rest
+    -- Remaining weight includes this symbol, so subtraction is exact.
+    scanPairs _ _ _ _ ZC_StrW_endW = True
+    scanPairs t m !bound !remaining (ZC_StrW_sym i w) =
+      let ZC_Coeff_mk _ _ u _ n d = coeff t i
+          !suffix = remaining - u
+      in (not (defined i rules) || (m >= n && bound > n*suffix+d)) &&
+         scanPairs t m bound suffix w
     verify _ ZC_SystemR_done = True
     verify _ (ZC_SystemR_add ZC_StrW_endW _ _) = False
     verify t (ZC_SystemR_add l@(ZC_StrW_sym i w) r rest) =

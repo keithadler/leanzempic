@@ -70,6 +70,91 @@ def checkR (t : TableC) (dp : Bool) (allR : SystemR) : SystemR → Bool
 
 def accepts (t : TableC) (dp : Bool) (rs : SystemR) : Bool := checkR t dp rs rs
 
+-- Specialize by actual table contents. These tests apply to arbitrary inputs.
+namespace Fast
+def additive : TableC → Bool
+  | .empty => true
+  | .entry c t => c.a == 0 && c.b == 0 && c.v == 0 && additive t
+
+def weight (t : TableC) : StrW → Nat
+  | .endW => 0
+  | .sym i w => (lookupC t i).u + weight t w
+
+def direct (t : TableC) : SystemR → Bool
+  | .done => true
+  | .add .endW _ _ => false
+  | .add l r rest => weight t r < weight t l && direct t rest
+
+-- Carry the weight of the remaining suffix. Subtracting the head cost
+-- is exact, and a dependency-pair failure can still stop the scan early.
+def pairs (t : TableC) (allR : SystemR) (m d : Nat) : StrW → Nat → Bool
+  | .endW, _ => true
+  | .sym i w, total =>
+    let c := lookupC t i
+    let rem := total - c.u
+    (!definedAt i allR || (m ≥ c.m && d > c.m*rem+c.d)) &&
+      pairs t allR m d w rem
+
+def deps (t : TableC) (allR : SystemR) : SystemR → Bool
+  | .done => true
+  | .add .endW _ _ => false
+  | .add (.sym i w) r rest =>
+    let c := lookupC t i
+    let x := weight t w
+    let y := weight t r
+    c.u+x ≥ y && pairs t allR c.m (c.m*x+c.d) r y && deps t allR rest
+
+def check (t : TableC) (dp : Bool) (rs : SystemR) :=
+  if additive t then
+    if dp then deps t rs rs else direct t rs
+  else accepts t dp rs
+
+variable {t : TableC}
+
+theorem coeff (h : additive t = true) (i : Nat) :
+    (lookupC t i).a = 0 ∧ (lookupC t i).b = 0 ∧ (lookupC t i).v = 0 := by
+  induction t generalizing i with
+  | empty => simp [lookupC]
+  | entry c rest ih =>
+    simp [additive] at h
+    cases i with
+    | zero => exact ⟨h.1.1.1,h.1.1.2,h.1.2⟩
+    | succ i => exact ih h.2 i
+
+theorem form (h : additive t = true) (w : StrW) :
+    interp t w = ⟨1,0,weight t w,0⟩ := by
+  induction w with
+  | endW => rfl
+  | sym i w ih =>
+    obtain ⟨a,b,v⟩ := coeff h i
+    simp [interp,composeF,ih,a,b,v,weight,Nat.add_comm]
+
+theorem pairs_eq (h : additive t = true) (rs : SystemR) (m d : Nat) (r : StrW) :
+    pairs t rs m d r (weight t r) = pairsOK t rs ⟨m,0,d,0⟩ r := by
+  induction r with
+  | endW => rfl
+  | sym i w ih =>
+    simp [pairs,weight,pairsOK,marked,form h,composeF,dominates,ih]
+
+theorem check_eq (t : TableC) (dp : Bool) (rs : SystemR) :
+    check t dp rs = accepts t dp rs := by
+  unfold check accepts
+  split
+  · rename_i h
+    generalize rs = sub
+    suffices aux : ∀ r, (if dp then deps t sub r else direct t r) = checkR t dp sub r from aux sub
+    intro r
+    induction r with
+    | done => cases dp <;> rfl
+    | add l r rest ih =>
+      cases l with
+      | endW => cases dp <;> rfl
+      | sym i w =>
+        cases dp <;> simp [direct,deps,checkR,form h,dominates,marked,composeF,
+          weight,pairs_eq h] at ih ⊢ <;> simp [ih] <;> rfl
+  · rfl
+end Fast
+
 inductive Candidates where
   | stop
   | more (t : TableC) (rest : Candidates)
@@ -77,7 +162,7 @@ inductive Candidates where
 -- Encode the exact set of successful indices, not just the count.
 def searchC (rs : SystemR) (dp : Bool) : Candidates → Nat
   | .stop => 0
-  | .more t rest => 2 * searchC rs dp rest + (if accepts t dp rs then 1 else 0)
+  | .more t rest => 2 * searchC rs dp rest + (if Fast.check t dp rs then 1 else 0)
 
 
 def appW : StrW → StrW → StrW
@@ -1000,18 +1085,79 @@ inductive PlanW where
   | finish
   | stage (rev : Bool) (t : TableC) (rest : PlanW)
 
+
+-- Keep validation and the residual system together to avoid reinterpreting
+-- each side twice on a successful matrix stage.
+inductive Residue where
+  | invalid
+  | valid (rs : SystemR)
+
+def Residue.cons (l r : StrW) : Residue → Residue
+  | .invalid => .invalid
+  | .valid tail => .valid (.add l r tail)
+
+def reduceStage (t : TableC) : SystemR → Residue
+  | .done => .valid .done
+  | .add l r rs =>
+    let x := wide t l
+    let y := wide t r
+    if x.a ≥ y.a && x.b ≥ y.b && x.u ≥ y.u && x.c ≥ y.c && x.d ≥ y.d && x.v ≥ y.v then
+      if y.u < x.u then reduceStage t rs
+      else (reduceStage t rs).cons l r
+    else .invalid
+
+theorem reduce_eq (t : TableC) (rs : SystemR) :
+    reduceStage t rs = if weakAll t rs then .valid (keep t rs) else .invalid := by
+  induction rs with
+  | done => rfl
+  | add l r rs ih =>
+    simp only [reduceStage, weakAll, keep, ih, Bool.and_eq_true]
+    split
+    · rename_i ok
+      simp only [ok, true_and]
+      split <;> split <;> rfl
+    · rename_i bad
+      simp only [bad, false_and, ite_false]
+
+def Three.reduceStage (t : Three.Tables) : SystemR → Residue
+  | .done => .valid .done
+  | .add l r rs =>
+    let x := Three.wide t l
+    let y := Three.wide t r
+    if x.a ≥ y.a && x.b ≥ y.b && x.c ≥ y.c && x.u ≥ y.u && x.d ≥ y.d && x.e ≥ y.e && x.f ≥ y.f && x.v ≥ y.v && x.g ≥ y.g && x.h ≥ y.h && x.i ≥ y.i && x.w ≥ y.w then
+      if y.u < x.u then Three.reduceStage t rs
+      else (Three.reduceStage t rs).cons l r
+    else .invalid
+
+theorem Three.reduce_eq (t : Three.Tables) (rs : SystemR) :
+    Three.reduceStage t rs = if Three.weakAll t rs then .valid (Three.keep t rs) else .invalid := by
+  induction rs with
+  | done => rfl
+  | add l r rs ih =>
+    simp only [Three.reduceStage, Three.weakAll, Three.keep, ih, Bool.and_eq_true]
+    split
+    · rename_i ok
+      simp only [ok, true_and]
+      split <;> split <;> rfl
+    · rename_i bad
+      simp only [bad, false_and, ite_false]
+
 def replayW (rs : SystemR) : PlanW → Bool
   | .finish => match rs with
     | .done => true
     | .add .. => false
   | .stage rev t rest =>
     let sys := if rev then flipR rs else rs
-    weakAll t sys && replayW (keep t sys) rest
+    match reduceStage t sys with
+    | .invalid => false
+    | .valid tail => replayW tail rest
 
   | .arctic t rest => Arctic.valid t (flipR rs) && replayW (Arctic.keep (flipR rs)) rest
   | .cube rev t rest =>
     let sys := if rev then flipR rs else rs
-    Three.weakAll t sys && replayW (Three.keep t sys) rest
+    match Three.reduceStage t sys with
+    | .invalid => false
+    | .valid tail => replayW tail rest
   | .block rev t => Block.safe t (if rev then flipR rs else rs)
   | .state rev t => Scoring.valid t (if rev then flipR rs else rs)
   | .graph rev t => accepts t true (if rev then flipR rs else rs)
@@ -1030,20 +1176,26 @@ theorem sound {p : PlanW} (ok : replayW rs p = true) : WellFounded (StepW rs) :=
         | under _ ih => exact ih
       exact ⟨fun _ => .intro _ fun _ s => False.elim (noStep s)⟩
   | stage rev t rest ih =>
-    simp only [replayW, Bool.and_eq_true] at ok
-    have wf := liftStage ok.1 (ih ok.2)
-    cases rev
-    · exact wf
-    · exact unflip wf
+    by_cases good : weakAll t (if rev then flipR rs else rs) = true
+    · simp only [replayW, reduce_eq, good, ite_true] at ok
+      have wf := liftStage good (ih ok)
+      cases rev
+      · exact wf
+      · exact unflip wf
+    · simp only [replayW, reduce_eq, good] at ok
+      contradiction
   | arctic t rest ih =>
     simp only [replayW, Bool.and_eq_true] at ok
     exact unflip (Arctic.liftStage ok.1 (ih ok.2))
   | cube rev t rest ih =>
-    simp only [replayW, Bool.and_eq_true] at ok
-    have wf := Three.liftStage ok.1 (ih ok.2)
-    cases rev
-    · exact wf
-    · exact unflip wf
+    by_cases good : Three.weakAll t (if rev then flipR rs else rs) = true
+    · simp only [replayW, Three.reduce_eq, good, ite_true] at ok
+      have wf := Three.liftStage good (ih ok)
+      cases rev
+      · exact wf
+      · exact unflip wf
+    · simp only [replayW, Three.reduce_eq, good] at ok
+      contradiction
   | block rev t =>
     cases rev
     · exact Block.sound (t := t) ok

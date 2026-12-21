@@ -2,6 +2,50 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
+## Optimized certificate replay
+
+Leanzempic’s median fell from **1,235.96 ms to 749.75 ms**
+(39.3% less time). Every candidate mask matched the earlier run across
+1,658 systems, eight workloads and seven rounds. Coverage stayed at 804.
+All three engines passed 78 labeled cases, including dependency pairs with
+weights above 64 bits.
+
+![Checking time and certificate coverage](benchmark.png)
+
+### What changed
+
+* For additive tables, a single natural number replaces the affine form.
+  The checker tests the coefficients before choosing this path. Other tables
+  still use the general interpreter.
+* Dependency pairs reuse the current coefficient and subtract its weight
+  from a running suffix total. Each suffix no longer needs a fresh traversal.
+  Handwritten Haskell also uses this algorithm with strict accumulators.
+* Both dimensions of staged matrix replay now validate and remove rules
+  in one pass. Handwritten Haskell already combined these steps.
+
+The Lean source changes benefit both native and generated code. See
+`Fast.check_eq`, `reduce_eq` and `Three.reduce_eq` for equivalence proofs.
+The compiler and runtime are unchanged. We retained GHC’s default -O2
+inlining and unboxing after broader settings showed no consistent benefit.
+
+### Median checking times in milliseconds
+
+One warmup preceded seven rounds with rotating engine order. Each total
+is the median of the seven round sums. Discovery, startup and parsing
+are excluded. The previous measurements appear below for comparison.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 81.90 | 79.81 | 155.46 |
+| Polynomial | 418.69 | 173.89 | 419.62 |
+| Triangular matrix | 186.73 | 128.85 | 331.47 |
+| Dependency pairs | 184.99 | 167.04 | 324.03 |
+| 2D plans | 42.03 | 50.86 | 84.20 |
+| Extended plans | 254.11 | 96.97 | 214.05 |
+| Targeted plans | 109.86 | 53.94 | 95.56 |
+| Loop checks | 6.02 | 0.27 | 0.73 |
+| Combined | 1,293.22 | 749.75 | 1,622.74 |
+
 ## A second parser pass on the remaining single-rule systems
 
 We kept all 799 prior verdicts and added four termination certificates
@@ -9,8 +53,6 @@ in Wenzel_16 and one in Zantema_04. Wenzel_16 now has **158 of 226**
 certified systems, leaving 68 undecided. Across all families we have
 **804 of 1,658 (48.49%)** certified, including 704 termination
 proofs and 100 nontermination proofs. The remaining 854 are undecided.
-
-![Median checking times and gains over 799 certificates](benchmark.png)
 
 ### Reusing earlier certificates
 
