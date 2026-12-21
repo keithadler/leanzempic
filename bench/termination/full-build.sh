@@ -16,3 +16,5 @@ c++ -O3 -std=c++17 bench/termination/tune.cpp -o build/termination/full/tune3
 c++ -O3 -std=c++17 bench/termination/loops.cpp -o build/termination/full/loops
 c++ -O3 -std=c++17 bench/termination/priority.cpp -o build/termination/full/priority
 c++ -O3 -std=c++17 bench/termination/cycles.cpp -o build/termination/full/cycles
+c++ -O3 -std=c++17 bench/termination/affine.cpp -o build/termination/full/affine
+c++ -O3 -std=c++17 bench/termination/substitute.cpp -o build/termination/full/substitute

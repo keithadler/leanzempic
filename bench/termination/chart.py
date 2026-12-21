@@ -40,7 +40,7 @@ for i,(key,name) in enumerate([('Generated','Leanzempic'),('Lean','Native Lean')
 for i,(name,group) in enumerate([('Wenzel_16',wenzel),('All families',cov)]):
     y=247+106*i
     total=sum(int(r['certified']) for r in group)
-    added=sum(r['source']=='block' for r in group)
+    added=sum(r['source']=='transfer' for r in group)
     label(865,y,name)
     label(1050,y,f'{total:,} / {len(group):,}',25,white,600)
     label(1275,y,f'+{added}',25,teal,600)
@@ -48,7 +48,7 @@ for i,(name,group) in enumerate([('Wenzel_16',wenzel),('All families',cov)]):
     bar(865,y+19,496*total/len(group),teal)
     bar(865,y+19,496*(total-added)/len(group),blue)
 label(54,467,'Seven rounds after warmup. Timings exclude search, parsing and startup.',23,muted)
-label(54,504,'Coverage includes termination and nontermination. Teal shows additional certificates from affine automata.',23,muted)
+label(54,504,'Coverage includes termination and nontermination. Teal shows additional certificates from the new automaton search.',23,muted)
 svg.append('</svg>')
 (here/'benchmark.svg').write_text('\n'.join(svg)+'\n')
 run(['rsvg-convert','benchmark.svg','-o','benchmark.png'],cwd=here,check=True)

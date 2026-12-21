@@ -108,6 +108,16 @@ def main(path):
         ([(A,B)],"U 1 2 0,0 1,0 0,1",0),
         ([(A,B)],"U 2 2 0,0,0,0 1,0,0,1 0,0,0,0",0),
         ([(A,B)],f"U 1 2 0,0 {2**100},0 {2**100},0",1)])
+    # Composing the seed edge x -> 1 + 3x twice must give 4 + 9x.
+    from morph import transforms, transfer
+    from full import OUT
+    seed = "U 1 2 0,0 1,0 2,0"
+    if ((0,4,9),) not in transforms(seed,2):
+        raise ValueError("bad affine composition")
+    lifted = transfer({0:[pair]},[blocks],OUT,binary=1)
+    if 0 not in lifted:
+        raise ValueError("substitution lost the identity mapping")
+    scores.extend([([pair],lifted[0],1),([pair[::-1]],lifted[0],0)])
     from arctic import proposal
     arc = proposal()
     marked = ((5,0), A)
@@ -138,7 +148,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("67 hand-labeled checks passed for every implementation and oracle")
+    print("69 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

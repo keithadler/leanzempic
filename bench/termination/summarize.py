@@ -42,7 +42,7 @@ def main():
                 raise ValueError((path,origin))
             if "loop" in methods and len(methods)>1:
                 raise ValueError(f"Conflicting verdicts on {path}")
-            if ("loop" in methods)!=(source=="loop") or ("target" in methods)!=(source in ("matrix","automaton","arctic","block")):
+            if ("loop" in methods)!=(source=="loop") or ("target" in methods)!=(source in ("matrix","automaton","arctic","block","transfer")):
                 raise ValueError((path,source))
             verdict="nonterminating" if "loop" in methods else "terminating" if methods else "undecided"
             writer.writerow([path,int(old),int(bool(methods)),verdict,origin if old else source,

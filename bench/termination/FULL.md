@@ -2,7 +2,56 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Wenzel_16 with affine automata
+## Searching the remaining 106 Wenzel_16 systems
+
+We retained all 765 previous verdicts and found 21 additional termination
+certificates in Wenzel_16. Family coverage increased from 120 to **141 of 226**.
+The remaining 85 Wenzel systems are undecided by these methods. Across all
+families we certified **786 of 1,658 (47.41%)**, including 686 termination
+proofs and 100 nontermination proofs. There are 872 undecided systems.
+
+![Median checking times and changes since the 765-system run](benchmark.png)
+
+### Searching and transferring automata
+
+[The search](affine.cpp) mutates transitions, costs and multipliers together
+using simulated annealing in both reading directions. Two fixed seeds explore
+machines with 2–12 and 4–15 states. [The substitution step](morph.py) then
+tries short words over each successful machine's alphabet as replacements
+for individual symbols. Eight systems passed directly and substitutions added 13 more. It composes their affine maps and emits ordinary
+`U` or `V` tables for the original rule. The [fast filter](substitute.cpp)
+uses floating point and can miss candidates. Python checks the selected
+tables using exact integers. Every accepted table still has to pass
+the existing Lean checker, its generated Haskell version and the separate
+handwritten Haskell checker. No new trusted proof rule is needed.
+
+### Measured checking times in milliseconds
+
+Seven rounds after one warmup, rotating the order of the three engines.
+Medians exclude discovery, parsing and startup. The total is the median of
+the round sums. The independent reference and all three engines agreed on
+every result mask. All 786 exported witnesses passed replay against
+reimported XML. All 69 regression cases passed.
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 208.58 | 197.59 | 536.06 |
+| Polynomial | 490.04 | 212.10 | 539.97 |
+| Triangular matrix | 209.23 | 167.12 | 389.14 |
+| Dependency pairs | 473.88 | 530.41 | 1,241.32 |
+| 2D plans | 83.90 | 119.24 | 101.90 |
+| Extended plans | 629.30 | 236.57 | 256.66 |
+| Targeted plans | 231.52 | 82.54 | 113.89 |
+| Loop checks | 7.24 | 0.38 | 1.02 |
+| Combined | 2,306.93 | 1,673.37 | 3,133.36 |
+
+| Engine | Fastest round (ms) | Slowest round (ms) |
+|---|---:|---:|
+| Native Lean | 2,215.22 | 2,707.05 |
+| Leanzempic | 1,316.43 | 1,850.48 |
+| Handwritten Haskell | 2,667.71 | 4,103.54 |
+
+## Previous Wenzel_16 run with affine automata
 
 We certified **120 of 226** previously undecided Wenzel systems, plus two each in
 Trafo_06 and Zantema_04. All 641 earlier verdicts were retained. The full set now has
