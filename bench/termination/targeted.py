@@ -163,6 +163,8 @@ def assemble(out,systems,prior):
              if path.parent.name=="Wenzel_16" and not prior[i] and methods[i]=="unknown"
              and len(rs)==1 and all(0<len(w)<=15 and max(w)<=2 for w in rs[0])}
     refine_affine(out,pending,methods,proposals)
+    from contextual import cascade
+    cascade(out,systems,prior,methods,proposals)
     for name,data in (("target",proposals),("loop",traces),("target_sources",methods)):
         (out/(name+".txt")).write_text("\n".join(data)+"\n")
     print(Counter(methods),flush=True)

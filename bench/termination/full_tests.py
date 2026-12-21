@@ -126,6 +126,13 @@ def main(path):
         raise ValueError("contextual proposal disagrees with fixtures")
     scores.extend([([pair],product[0],1), ([pair[::-1]],product[0],0),
                    ([(A,A)],product[0],0)])
+    # The transient state leads to a two-state sink. Renumbering must
+    # preserve both letter columns and update every destination.
+    padded = "V 3 2 1,2,2,1,1,1 0,1,0,1,0,1 0,0,0,0,2,0"
+    small = contextual.compact(padded)
+    if small != blocks:
+        raise ValueError("unexpected reachable state table")
+    scores.extend([([pair],small,1), ([pair[::-1]],small,0)])
     from arctic import proposal
     arc = proposal()
     marked = ((5,0), A)
@@ -156,7 +163,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("72 hand-labeled checks passed for every implementation and oracle")
+    print("74 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

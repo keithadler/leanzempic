@@ -64,3 +64,45 @@ def refine(out, pending, seeds, methods, proposals):
             proposals[i] = cert
             methods[i] = "context"
             del remaining[i]
+
+
+def compact(line):
+    """Keep the smallest nonempty forward-closed part reachable from one state."""
+    flag, m, n, e, c, f = line.split()
+    n = int(n)
+    edges, costs, scales = [list(map(int, v.split(','))) for v in (e, c, f)]
+
+    def reachable(start):
+        seen = {start}
+        queue = [start]
+        for q in queue:
+            for u in edges[n*q:n*(q+1)]:
+                if u not in seen:
+                    seen.add(u)
+                    queue.append(u)
+        return queue
+
+    states = min((reachable(q) for q in range(int(m))), key=len)
+    ids = {q: i for i, q in enumerate(states)}
+    keys = [q*n + a for q in states for a in range(n)]
+    return ' '.join([flag, str(len(states)), str(n),
+                     encode(ids[edges[k]] for k in keys),
+                     encode(costs[k] for k in keys),
+                     encode(scales[k] for k in keys)])
+
+
+def cascade(out, systems, prior, methods, proposals):
+    """Use the first pass's certified products as seeds for a second parser."""
+    seeds = sorted({line for line, kind in zip(proposals, methods, strict=True)
+                    if kind in ('context', 'transfer') and line.split()[2] == '2'})
+    remaining = {i: rs for i, rs in enumerate(systems)
+                 if not prior[i] and methods[i] == 'unknown' and len(rs) == 1
+                 and all(w and max(w) <= 2 for w in rs[0])}
+    for n, states, depth in [(2, 2, 2), (2, 3, 2), (3, 2, 1), (2, 2, 3)]:
+        for i, line in find(remaining, seeds, out/'parser', n, states, depth).items():
+            cert = compact(line)
+            if not verify(remaining[i], cert):
+                raise ValueError("compacted table failed exact replay")
+            methods[i] = 'cascade'
+            proposals[i] = cert
+            del remaining[i]
