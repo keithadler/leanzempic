@@ -37,4 +37,6 @@ def otherK : EnvK → Nat → AffineK
   | .put a _, 0 => a
   | .put _ rest, i+1 => otherK rest (i+2)
 
-#zempic atK addK foldK dotK otherK to "build/WordKernels.hs" mode exact
+def zeroK (n : Nat) := n == 0
+
+#zempic zeroK atK addK foldK dotK otherK to "build/WordKernels.hs" mode batch

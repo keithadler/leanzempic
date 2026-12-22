@@ -2,6 +2,56 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
+## Serial checking and parallel throughput
+
+On Apple M3, the generated Haskell took **547.14 ms serially**
+and **196.64 ms in batch mode**. The batch result measures
+wall time for many independent calls. A single call still runs sequentially.
+The prior serial median of 479.87 ms appears below for historical context.
+
+![Serial and batch measurements](benchmark.png)
+
+The checker definitions, candidates and exact arithmetic are unchanged.
+All three engines matched every reference mask across all 1,658 systems
+and eight workloads. Each serial mask also matched the prior run. All
+804 individual witnesses replayed against reimported XML.
+
+### Median times in milliseconds
+
+| Workload | Lean serial | Generated serial | Manual serial | Lean batch | Generated batch | Manual batch |
+|---|---:|---:|---:|---:|---:|---:|
+| Additive | 89.36 | 65.16 | 191.81 | 67.68 | 20.47 | 53.06 |
+| Polynomial | 483.47 | 114.71 | 468.02 | 200.05 | 35.35 | 161.33 |
+| Triangular matrix | 212.27 | 78.21 | 366.54 | 107.22 | 25.59 | 124.32 |
+| Dependency pairs | 199.27 | 129.90 | 361.03 | 106.82 | 43.16 | 117.11 |
+| 2D plans | 44.53 | 25.70 | 99.25 | 45.58 | 13.39 | 28.80 |
+| Extended plans | 289.22 | 57.83 | 233.15 | 130.81 | 24.30 | 72.46 |
+| Targeted plans | 121.61 | 60.12 | 111.92 | 66.16 | 25.06 | 47.75 |
+| Loop checks | 6.87 | 0.38 | 0.86 | 31.06 | 1.11 | 1.27 |
+| Combined | 1,482.98 | 547.14 | 1,838.52 | 748.01 | 196.64 | 612.07 |
+
+| Engine | Serial range (ms) | Batch range (ms) |
+|---|---:|---:|
+| Native Lean | 1,343.48–1,684.63 | 652.20–1,016.46 |
+| Leanzempic | 508.49–594.85 | 182.79–241.25 |
+| Handwritten Haskell | 1,713.03–2,094.03 | 499.67–693.43 |
+
+### Timing protocol
+
+Both runs use Lean 4.36.0 and GHC 9.14.1 with `-O2`, one warmup, seven
+measured rounds and rotating engine order. Each combined result is the
+median of the eight-workload round sums. Search, startup, parsing and
+printing are excluded. Serial times sum each problem’s checking interval.
+
+[Batch replay](batch.py) parses a workload before starting one wall clock.
+It checks ordered chunks of four systems, then waits for all scalar results
+before stopping the clock. Native Lean uses `IO.asTask` and
+`LEAN_NUM_THREADS=4`. Both Haskell paths use the same chunk scheduler,
+`-threaded` and `+RTS -N4 -A32m -qg`. Generated calls use the compiler’s
+typed batch functions. Every output is checked against the ordered serial
+masks from the independent reference. The batch harness writes
+`batch_rounds.csv` and `batch_timings.csv` alongside the serial files.
+
 ## Compiler optimization on a fixed checker
 
 The generated implementation took **479.87 ms** at the median,
@@ -14,8 +64,6 @@ at least two entries. Six of seven measured rounds finished below 500 ms.
 The [emitter](../../Zempic/Emit.lean) now produces checked word arithmetic,
 unboxed recursive results, tail loops for scalar sums and short index lookups.
 Each arithmetic optimization has an arbitrary-precision fallback.
-
-![Checking time and certificate coverage](benchmark.png)
 
 All three implementations agreed with the reference. All 92,848 candidate
 masks matched the prior run, and all 804 witnesses replayed individually
@@ -573,6 +621,7 @@ python3 -B bench/termination/full.py --replay
 python3 -B bench/termination/witnesses.py
 python3 -B bench/termination/summarize.py
 python3 -B bench/termination/report.py
+python3 -B bench/termination/batch.py
 # Optional README graphic (requires rsvg-convert)
 python3 -B bench/termination/chart.py
 ```

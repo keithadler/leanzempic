@@ -6,6 +6,14 @@ import WordKernels
 main :: IO ()
 main = do
   let vals = [0,1,2,3,4,5,2^32,2^64-1,2^64,2^101]
+  -- The batch wrapper preserves order, duplicates and partial final chunks.
+  let tuples = [(x,y,z,x) | x <- vals, y <- vals, z <- vals]
+      reference = [a*b+c*d | (a,b,c,d) <- tuples]
+  forM_ [-1,0,1,4,17,1024] $ \grain -> do
+    unless (null (batch_z_zeroK grain []) &&
+            batch_z_zeroK grain vals == map (==0) vals &&
+            batch_z_dotK grain tuples == reference) $
+      error ("batch mismatch at grain " ++ show grain)
   -- Empty and singleton tables take the generic branch. The empty case
   -- returns the residual index, including after one or two consumed keys.
   forM_ [0..3] $ \len -> forM_ vals $ \i -> do

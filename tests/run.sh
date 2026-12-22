@@ -14,8 +14,8 @@ lake env lean tests/WordKernels.lean
 grep -q 'big_z_foldK ::' build/WordKernels.hs
 grep -q 'big_z_addK ::' build/WordKernels.hs
 grep -q 'INLINE z_atK' build/WordKernels.hs
-ghc_ tests word-kernels WordKernelsMain.hs
-build/word-kernels
+ghc_ tests word-kernels "-threaded -rtsopts WordKernelsMain.hs"
+build/word-kernels +RTS -N2 -RTS
 
 ghc_ tests t Main.hs
 expected="2432902008176640000

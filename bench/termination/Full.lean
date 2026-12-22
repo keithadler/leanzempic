@@ -1316,7 +1316,7 @@ theorem sound {cert : LoopW} (ok : check rs cert = true) : ¬WellFounded (StepW 
     exact all (wrap .endW .endW start) _ .refl .endW .endW rfl
 end Loops
 
-#zempic accepts searchC replayW Loops.check to "build/termination/FullCheck.hs" mode exact
+#zempic accepts searchC replayW Loops.check to "build/termination/FullCheck.hs" mode batch
 
 def nums (s : String) : IO (List Nat) := do
   if s == "" then return []
@@ -1377,8 +1377,39 @@ def readLoop (line : String) : IO LoopW := do
     path := .take (← readW p) (← readW a) (← readW b) (← readW s) path
   return ⟨← readW x, ← readW l, ← readW r, path⟩
 
+-- Throughput mode keeps the same pure roots. Parse all inputs before
+-- timing, then include task creation, evaluation and joining in wall time.
+private def runBatch (jobs : Array (SystemR × PlanW × LoopW)) (batch : Candidates)
+    (method : String) (grain : Nat) : IO Unit := do
+  if grain == 0 then throw (IO.userError "expected positive grain")
+  let start ← IO.monoNanosNow
+  let mut tasks := #[]
+  for j in [:(jobs.size+grain-1)/grain] do
+    let i := j * grain
+    let task ← IO.asTask do
+      let mut answers := #[]
+      for (rs, plan, cert) in jobs[i:min jobs.size (i+grain)] do
+        let n := if method == "plan" then (if replayW rs plan then 1 else 0)
+                 else if method == "loop" then (if Loops.check rs cert then 1 else 0)
+                 else searchC rs (method == "dp") batch
+        answers := answers.push n
+      return answers
+    tasks := tasks.push task
+  let mut out := #[]
+  for task in tasks do
+    out := out.push (← IO.ofExcept task.get)
+  let stop ← IO.monoNanosNow
+  IO.println (stop-start)
+  for chunk in out do
+    for n in chunk do IO.println n
+
 def main (args : List String) : IO Unit := do
-  let [file, coeffs, method] := args | throw (IO.userError "systems candidates method")
+  let [file, coeffs, method] := args.take 3 | throw (IO.userError "systems candidates method")
+  let grain ← match args.drop 3 with
+    | [] => pure none
+    | [n] => pure (some (n.toNat?.getD 0))
+    | _ => throw (IO.userError "expected an optional batch grain")
+  let mut jobs := #[]
   let rows ← IO.FS.lines coeffs
   let systems ← IO.FS.lines file
   let mut batch := Candidates.stop
@@ -1395,9 +1426,13 @@ def main (args : List String) : IO Unit := do
     let dp := method == "dp"
     let plan ← if method == "plan" then readPlan rows[i]! else pure PlanW.finish
     let loopCert ← readLoop (if method == "loop" then rows[i]! else "-")
+    if grain.isSome then
+      jobs := jobs.push (rs,plan,loopCert)
+      continue
     let start ← IO.monoNanosNow
     let result := if method == "plan" then (if replayW rs plan then 1 else 0)
                   else if method == "loop" then (if Loops.check rs loopCert then 1 else 0)
                   else searchC rs dp batch
     let stop ← IO.monoNanosNow
     IO.println s!"{result} {stop-start}"
+  if let some g := grain then runBatch jobs batch method g

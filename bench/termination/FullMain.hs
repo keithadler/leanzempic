@@ -1,7 +1,8 @@
 {-# LANGUAGE BangPatterns #-}
 module Main where
 
-import FullCheck (ZT_StrW(..), ZT_TableC(..), ZT_SystemR(..), ZT_Candidates(..),
+import Zempic.Batch (mapBatch)
+import FullCheck (batch_z_searchC, batch_z_replayW, batch_z_Loops_check, ZT_StrW(..), ZT_TableC(..), ZT_SystemR(..), ZT_Candidates(..),
                   ZT_Coeff(..), ZT_PlanW(..), ZT_Scorer(..), ZT_BlockTable(..), ZT_LoopW(..), ZT_PathW(..), z_Loops_check, ZT_Three_Tables(..), ZT_Three_Matrix(..), z_replayW, z_searchC)
 import Data.List (transpose)
 import Control.Exception (evaluate)
@@ -287,7 +288,7 @@ readPlan s =
 
 main :: IO ()
 main = do
-  [mode,file,coeffs,method] <- getArgs
+  (mode:file:coeffs:method:extra) <- getArgs
   let (run,check,loop) = case mode of
         "generated" -> (z_searchC,z_replayW,z_Loops_check)
         "manual" -> (manual,replay,loopCheck)
@@ -299,13 +300,40 @@ main = do
   if byRow && length rows /= length input then error "expected one plan per system" else pure ()
   batch <- evaluate (if byRow then ZC_Candidates_stop else
     foldr (ZC_Candidates_more . table . words) ZC_Candidates_stop rows)
-  forM_ (zip input (if byRow then rows else repeat "-")) $ \(line,proposal) -> do
-    rs <- evaluate (foldr rule ZC_SystemR_done (words line))
-    plan <- evaluate (readPlan (if plans then proposal else "-"))
-    cert <- evaluate (readLoop (if method=="loop" then proposal else "-"))
-    start <- getMonotonicTimeNSec
-    result <- evaluate (if plans then (if check rs plan then 1 else 0)
-                        else if method=="loop" then (if loop rs cert then 1 else 0)
-                        else run rs (method == "dp") batch)
-    stop <- getMonotonicTimeNSec
-    putStrLn (show result ++ " " ++ show (stop-start))
+  let pairs = zip input (if byRow then rows else repeat "-")
+      parseJob (line,proposal) = do
+        rs <- evaluate (foldr rule ZC_SystemR_done (words line))
+        plan <- evaluate (readPlan (if plans then proposal else "-"))
+        cert <- evaluate (readLoop (if method=="loop" then proposal else "-"))
+        pure (rs,plan,cert)
+  case extra of
+    [width] -> do
+      grain <- evaluate (read width :: Int)
+      if grain < 1 then error "expected positive grain" else pure ()
+      jobs <- mapM parseJob pairs
+      let generated = mode == "generated"
+          runMany = if generated then batch_z_searchC grain
+                    else mapBatch grain (\(r,d,t) -> manual r d t)
+          plansMany = if generated then batch_z_replayW grain
+                      else mapBatch grain (uncurry replay)
+          loopsMany = if generated then batch_z_Loops_check grain
+                      else mapBatch grain (uncurry loopCheck)
+      start <- getMonotonicTimeNSec
+      let answers
+            | plans = map bit (plansMany [(r,p) | (r,p,_) <- jobs])
+            | method == "loop" = map bit (loopsMany [(r,c) | (r,_,c) <- jobs])
+            | otherwise = runMany [(r,method == "dp",batch) | (r,_,_) <- jobs]
+          bit ok = if ok then 1 else 0
+      evaluate (foldr seq () answers)
+      stop <- getMonotonicTimeNSec
+      print (stop-start)
+      mapM_ print answers
+    [] -> forM_ pairs $ \pair -> do
+      (rs,plan,cert) <- parseJob pair
+      start <- getMonotonicTimeNSec
+      result <- evaluate (if plans then (if check rs plan then 1 else 0)
+                          else if method=="loop" then (if loop rs cert then 1 else 0)
+                          else run rs (method == "dp") batch)
+      stop <- getMonotonicTimeNSec
+      putStrLn (show result ++ " " ++ show (stop-start))
+    _ -> error "expected an optional batch grain"

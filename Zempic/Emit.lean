@@ -1987,9 +1987,21 @@ def dataDecl (t : Name) : EmitM String := do
     return s!"data {head} = {" | ".intercalate cs.toList}\n"
   | _ => unsupported s!"type {t}"; return ""
 
+/-- Batch mode adds ordered, strict scalar maps alongside the normal exact
+    entry points. The argument tuples keep all inputs to a call together. -/
+private def batchDecl (d : Decl .pure) : EmitM String := do
+  let ret ← declRetM d
+  unless ret == "ZNat" || ret == "Bool" do return ""
+  if d.params.isEmpty || d.params.size > 62 then return ""
+  let tys ← d.params.toList.mapM (hsTyM ·.type)
+  let xs := (List.range tys.length).map (s!"x{·}")
+  let n := fnName d.name
+  return s!"batch_{n} :: Int -> [({", ".intercalate tys})] -> [{ret}]\n" ++
+    s!"batch_{n} grain = Batch.mapBatch grain (\\({", ".intercalate xs}) -> {n} {" ".intercalate xs})\n"
+
 /-- Compile `roots` and everything they reach into one Haskell module plus a Core-notation dump. -/
 def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zempic.Nat.Exact")
-    (fast : Bool := false) : CoreM Output := do
+    (fast : Bool := false) (batch : Bool := false) : CoreM Output := do
   let act : EmitM Output := do
     for r in roots do request r
     let mut hs : Array String := #[]
@@ -2004,6 +2016,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
         | some d =>
           modify fun st => { st with cur := n }
           hs := hs.push (← hsDecl d)
+          if batch && roots.contains n then hs := hs.push (← batchDecl d)
           core := core.push (← coreDecl d)
         | none => unsupported s!"constant {n}"
       else
@@ -2035,6 +2048,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let kernels := (← get).usesWordKernels
     let extensions := if kernels then ["{-# LANGUAGE MagicHash, UnboxedTuples #-}"] else []
     let imports := if kernels then ["import GHC.Exts (timesWord2#, addWordC#, minusWord#)", "import GHC.Num.Natural (Natural(NS))"] else []
+    let imports := if batch then imports ++ ["import qualified Zempic.Batch as Batch"] else imports
     let header := "\n".intercalate (extensions ++ [
       "{-# LANGUAGE BangPatterns, ScopedTypeVariables, KindSignatures #-}",
       "{-# OPTIONS_GHC -Wno-unused-matches -Wno-unused-imports #-}",
@@ -2178,8 +2192,8 @@ def emitFiles (modName : String) (roots : Array Name) (mode : String) :
   | "word" =>
     let o ← emitModule modName roots "Zempic.Nat.Word" true
     return (#[(rel modName, o.haskell)], o.core, o.fusible)
-  | "exact" =>
-    let o ← emitModule modName roots "Zempic.Nat.Exact" false
+  | "exact" | "batch" =>
+    let o ← emitModule modName roots "Zempic.Nat.Exact" false (mode == "batch")
     return (#[(rel modName, o.haskell)], o.core, o.fusible)
   | _ =>
     let fast ← emitModule (modName ++ ".Fast") roots "Zempic.Nat.Word" true

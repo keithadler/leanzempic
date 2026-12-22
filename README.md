@@ -17,15 +17,17 @@ handwritten Haskell agreed with the independent reference. The checker certified
 The latest search added four Wenzel_16 certificates and one Zantema_04 certificate. Wenzel_16 coverage reached
 **158 of 226** and overall coverage reached **804 of 1,658 (48.49%)**.
 
-![Median times and coverage across all 1,658 systems](bench/termination/benchmark.png)
+![Serial and four-worker checking times and coverage](bench/termination/benchmark.png)
 
-| Median time for eight checking workloads | Native Lean | Leanzempic | Handwritten Haskell |
+| Median time for eight workloads (ms) | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Apple M3, seven rounds after warmup | 1,294.14 ms | 479.87 ms | 1,646.41 ms |
+| Serial, summed per-system times | 1,482.98 | 547.14 | 1,838.52 |
+| Batch, four workers, elapsed time | 748.01 | 196.64 | 612.07 |
 
-With the checker and candidates held fixed, the new compiler reduced
-Leanzempic’s median checking time by **36.0%** from 749.75 ms.
-Timings exclude discovery, parsing and startup.
+On Apple M3, Leanzempic’s new [batch mode](#ordered-batch-calls) checked
+independent systems in parallel. Both rows use the same candidates and
+seven measured rounds after warmup. Batch timing includes scheduling and
+joining results. Both exclude startup, parsing and certificate discovery.
 [Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).
 
 ### Compiler benchmarks
@@ -274,6 +276,7 @@ So `foo._lam` is `z_foo_'ulam`, and no two Lean names can collide
 #zempic f g h to "build/Out.hs"                -- write files (auto mode)
 #zempic f g h to "build/Out.hs" mode word      -- one module, Nat as Word
 #zempic f g h to "build/Out.hs" mode exact     -- one module, Nat as Natural
+#zempic f g h to "build/Out.hs" mode batch     -- exact module plus ordered batch calls
 #zempic f g h to "build/Out.hs" mode core      -- stub + s-expressions for the Core plugin spike
 ```
 
@@ -284,7 +287,8 @@ So `foo._lam` is `z_foo_'ulam`, and no two Lean names can collide
 |---|---|---|---|
 | `auto` (default) | `Out.hs`, `Out/Fast.hs`, `Out/Exact.hs`, `Out.core` | `Word` first, exact `Natural` on overflow | almost always |
 | `word` | `Out.hs`, `Out.core` | `Word`; overflow throws `ZOverflow` | programs known to stay below 2^64 |
-| `exact` | `Out.hs`, `Out.core` | `Natural` | plain Lean semantics when speed does not matter |
+| `exact` | `Out.hs`, `Out.core` | `Natural` | exact scalar calls |
+| `batch` | `Out.hs`, `Out.core` | `Natural` | independent calls over a finite input list |
 | `core` | `Out.hs` (stub), `Out.zc` | `Word` | the Core plugin spike, `Nat`/`Bool` subset only |
 
 Lean options (set with `set_option` at the top of a file):
@@ -296,6 +300,21 @@ Lean options (set with `set_option` at the top of a file):
 
 If something in the reachable code is unsupported, `#zempic` fails with a list of every unsupported
 constant and writes nothing. It never silently drops code.
+
+### Ordered batch calls
+
+Use `mode batch` for finite lists of independent pure calls. Alongside the
+ordinary exact functions, each root with 1–62 parameters and a `Nat` or
+`Bool` result gets an ordered batch function. For example, for a two-input
+function `score`, call `batch_z_score 4 [(a,b),(c,d)]`. A one-argument
+function takes a list of values. The first argument controls calls per
+chunk, with a minimum of one. GHC can evaluate chunks in parallel while
+keeping the output in input order. A chunk forces every scalar result.
+
+Compile with `ghc -O2 -threaded -rtsopts -iruntime` and run with
+`+RTS -N4 -RTS` for four capabilities. The scheduler creates sparks for
+the whole input, so split very large inputs into finite batches to bound
+memory use. Scheduling can outweigh the savings on small workloads.
 
 ## Exact `Nat` at word speed (auto mode)
 

@@ -21,7 +21,7 @@ def checkLean (major minor : Nat) (allowOther : Bool) : Except String Unit :=
     `set_option zempic.allowOtherLean true` before `#zempic`."
 
 /-- The output modes `#zempic` accepts. -/
-def validModes : List String := ["auto", "word", "exact", "core"]
+def validModes : List String := ["auto", "word", "exact", "batch", "core"]
 
 /-- Reject a mode that is not one of `validModes`, so a typo is not silently treated as `auto`. -/
 def checkMode (mode : String) : Except String Unit :=
