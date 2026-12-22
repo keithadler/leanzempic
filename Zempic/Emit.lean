@@ -29,7 +29,7 @@ register_option zempic.typedArrays : Bool := {
 
 register_option zempic.packTables : Bool := {
   defValue := false
-  descr := "(leanzempic) share packed columns of immutable indexed Nat records in exact code"
+  descr := "(leanzempic) specialize immutable Nat table folds, membership scans and zero guards in exact code"
 }
 
 /-! ## Names -/
@@ -269,6 +269,9 @@ structure PackedTable where
 /-- Emitter state: variable names and types, join points, the queue of constants still to
 compile, and what is unsupported. -/
 structure St where
+  projections : Std.HashMap String (String × Name × Nat) := {}
+  indexes : Std.HashMap Name (Array (Nat × String)) := {}
+  usesBounded : Bool := false
   packTables : Bool := false
   packed : Std.HashMap String PackedTable := {}
   scans : Array (String × String × Nat) := #[]
@@ -1413,6 +1416,124 @@ private def natKernel (body : Code .pure) : EmitM (Array (LetDecl .pure) × Code
     | _ => pure ()
   return (#[], body)
 
+/-- Recognize the exact zero/head, successor/tail recurrence. Leave the
+    empty case to the source function: its result may depend on the index. -/
+private def indexCtor? (d : Decl .pure) (body : Code .pure) : EmitM (Option String) := do
+  let #[t,i] := d.params | return none
+  let .cases cs := body | return none
+  let #[.alt _ #[] _, .alt cons #[x,xs] k] := cs.alts | return none
+  let .let z (.let test (.cases cond)) := k | return none
+  let .lit (.nat 0) := z.value | return none
+  let .const `Nat.decEq _ #[.fvar a,.fvar b] := test.value | return none
+  unless cs.discr == t.fvarId && a == i.fvarId && b == z.fvarId &&
+      cond.discr == test.fvarId do return none
+  let #[.alt `Bool.true #[] (.return head), .alt `Bool.false #[] no] := cond.alts | return none
+  let .let one (.let pred (.let call (.return r))) := no | return none
+  let .lit (.nat 1) := one.value | return none
+  let .const `Nat.sub _ #[.fvar ix,.fvar y] := pred.value | return none
+  let .const self _ #[.fvar tail,.fvar j] := call.value | return none
+  unless head == x.fvarId && ix == i.fvarId && y == one.fvarId && self == d.name &&
+      tail == xs.fvarId && j == pred.fvarId && r == call.fvarId &&
+      (← hsTyM i.type) == "ZNat" && (← ctorFieldTys cons) == [← declRetM d, ← hsTyM t.type] &&
+      (← hsTyM t.type) == typeName cs.typeName do return none
+  return some (ctorName cons)
+
+-- Cache only a list projected from a concrete record. Adding an index to
+-- every cons cell would impose the cost on ordinary traversals too.
+private def cachedRead (value : LetValue .pure) (rhs : String) : EmitM String := do
+  unless (← get).packTables do return rhs
+  let .const f _ #[.fvar arg,.fvar i] := value | return rhs
+  let some (owner,record,pos) := (← get).projections[← lookup arg]? | return rhs
+  let some d ← monoDecl? f | return rhs
+  let .code body := d.value | return rhs
+  let some cons ← indexCtor? d body | return rhs
+  unless (← declRetM d) == "ZNat" && (← tyOf i) == "ZNat" do return rhs
+  let some (.inductInfo ti) := (← getEnv).find? record | return rhs
+  let [ctor] := ti.ctors | return rhs
+  unless ti.numParams == 0 && ti.numIndices == 0 do return rhs
+  let fields ← ctorFieldTys ctor
+  unless fields[pos]? == some (← hsTyM d.params[0]!.type) do return rhs
+  let ty := typeName record
+  let indexes := (← get).indexes.getD record #[]
+  unless indexes.any (fun (j,_) => j == pos) do
+    modify fun s => {s with indexes := s.indexes.insert record (indexes.push (pos,cons))}
+  return s!"index_{ty}_{pos} ({owner}) {← lookup i} ({rhs})"
+
+private def indexedRecord (ty ctor : String) (fields : List String)
+    (indexes : Array (Nat × String)) : String := Id.run do
+  let join := fun xs => " ".intercalate xs
+  let hidden := "WithIndex_" ++ ty
+  let args := join ((List.range fields.length).map fun i => s!"x{i}")
+  let dataFields := join (fields.map (s!"!{paren ·}"))
+  let cache := join (List.replicate indexes.size "(ZA.Array Int ZNat)")
+  let slots := join (List.replicate indexes.size "_")
+  let build := join (indexes.toList.map fun (i,_) => s!"(array_{ty}_{i} x{i})")
+  let mut text := s!"data {ty} = {hidden} {dataFields} {cache}\n" ++
+    s!"pattern {ctor} {args} <- {hidden} {args} {slots} where\n" ++
+    s!"  {ctor} {args} = {hidden} {args} {build}\n\{-# COMPLETE {ctor} #-}\n"
+  for (i,cons) in indexes, j in [:indexes.size] do
+    let pat := join ((List.range (fields.length+indexes.size)).map fun k =>
+      if k == fields.length+j then "a" else "_")
+    text := text ++ s!"array_{ty}_{i} word = let xs = take 4096 (go word) in ZA.listArray (0,length xs-1) xs
+  where
+    go ({cons} x rest) = x : go rest
+    go _ = []
+\{-# INLINE index_{ty}_{i} #-}
+index_{ty}_{i} :: {ty} -> ZNat -> ZNat -> ZNat
+index_{ty}_{i} ({hidden} {pat}) i fallback
+  | i < 4096, j <- fromIntegral i, j <= snd (ZA.bounds a) = a ZA.! j
+  | otherwise = fallback
+"
+  return text
+
+-- For a final g x (f ...), skip a total scalar computation only when g's
+-- zero branch returns the literal zero independently of its second argument.
+private def zeroGuard (d : LetDecl .pure) (k : Code .pure) (rhs : String) : EmitM String := do
+  unless (← get).packTables do return rhs
+  let .const f _ _ := d.value | return rhs
+  let .let call (.return out) := k | return rhs
+  let .const g _ #[.fvar x,.fvar y] := call.value | return rhs
+  unless out == call.fvarId && y == d.fvarId && x != y do return rhs
+  let some (.defnInfo info) := (← getEnv).find? f | return rhs
+  unless info.safety == .safe do return rhs
+  let some gd ← monoDecl? g | return rhs
+  let #[a,b] := gd.params | return rhs
+  let .code (.let z (.let eq (.cases cs))) := gd.value | return rhs
+  let .lit (.nat 0) := z.value | return rhs
+  let .const cmp _ #[.fvar l,.fvar r] := eq.value | return rhs
+  let #[.alt `Bool.false #[] _, .alt `Bool.true #[] (.return v)] := cs.alts | return rhs
+  unless (cmp == `Nat.decEq || cmp == `Nat.beq) && l == a.fvarId && r == z.fvarId &&
+      cs.discr == eq.fvarId && v == z.fvarId && (← hsTyM a.type) == "ZNat" &&
+      (← hsTyM b.type) == "ZNat" do return rhs
+  return s!"if natEq {← useAs x "ZNat"} 0 then 0 else {rhs}"
+
+-- Recognize reverse by singleton append. Verify both recurrences before
+-- substituting the linear accumulator loop, including the argument order.
+private def linearReverse? (d : Decl .pure) (body : Code .pure) : EmitM (Option String) := do
+  let #[w] := d.params | return none
+  let .cases cs := body | return none
+  let #[.alt nil #[] (.return base), .alt cons #[x,xs] step] := cs.alts | return none
+  let .let r (.let z (.let one (.let call (.return out)))) := step | return none
+  let .const self _ #[.fvar tail] := r.value | return none
+  let .const zero _ #[] := z.value | return none
+  let .const push _ #[.fvar hd, .fvar endId] := one.value | return none
+  let .const app _ #[.fvar left,.fvar right] := call.value | return none
+  unless cs.discr == w.fvarId && base == w.fvarId && self == d.name && tail == xs.fvarId &&
+      zero == nil && push == cons && hd == x.fvarId && endId == z.fvarId &&
+      left == r.fvarId && right == one.fvarId && out == call.fvarId &&
+      (← hsTyM w.type) == typeName cs.typeName &&
+      (← ctorFieldTys cons) == ["ZNat",typeName cs.typeName] do return none
+  let some ad ← monoDecl? app | return none
+  let #[p,q] := ad.params | return none
+  let .code (.cases ac) := ad.value | return none
+  let #[.alt n0 #[] (.return b),.alt n1 #[a,rest] (.let recCall (.let build (.return res)))] := ac.alts | return none
+  let .const f _ #[.fvar u,.fvar v] := recCall.value | return none
+  let .const c _ #[.fvar i,.fvar j] := build.value | return none
+  unless ac.discr == p.fvarId && n0 == nil && b == q.fvarId && n1 == cons &&
+      f == app && u == rest.fvarId && v == q.fvarId && c == cons && i == a.fvarId &&
+      j == recCall.fvarId && res == build.fvarId do return none
+  return some s!"go {ctorName nil}\n  where\n    go !acc {ctorName nil} = acc\n    go !acc ({ctorName cons} x xs) = go ({ctorName cons} x acc) xs"
+
 mutual
 /-- Evaluate small inputs as Word# with a checked carry/high half at every step.
     The first large input or overflow jumps to one shared exact fallback. -/
@@ -1507,6 +1628,8 @@ partial def hsCode (c : Code .pure) (ind : Nat) (ret : String) : EmitM String :=
         if ks.any (· != want) then modify fun s => { s with mixedArrs := s.mixedArrs.insert d.fvarId }
     | _ => pure ()
     let (rhs, ty) ← hsLetValue d.value d.type d.fvarId
+    let rhs ← if ty == "ZNat" then cachedRead d.value rhs else pure rhs
+    let rhs ← if ty == "ZNat" then zeroGuard d k rhs else pure rhs
     noteExpr d.fvarId d.type
     let x ← bindT d.fvarId d.binderName ty
     noteKnown d
@@ -1603,7 +1726,10 @@ partial def hsCode (c : Code .pure) (ind : Nat) (ret : String) : EmitM String :=
             let mut bs : Array String := #[]
             for p in ps, i in [0:ps.size] do
               noteExpr p.fvarId p.type
-              bs := bs.push (← bindT p.fvarId p.binderName (ftys.getD i "Any"))
+              let name ← bindT p.fvarId p.binderName (ftys.getD i "Any")
+              if (← get).packTables && cs.alts.size == 1 && (ftys.getD i "").startsWith "ZT_" then
+                modify fun st => {st with projections := st.projections.insert name (x,cs.typeName,i)}
+              bs := bs.push name
             pure (" ".intercalate (ctorName n :: bs.toList))
         alts := alts.push s!"{pat} ->\n{pad (ind + 2)}{← hsCode k (ind + 2) ret}"
       | .default k => alts := alts.push s!"_ ->\n{pad (ind + 2)}{← hsCode k (ind + 2) ret}"
@@ -1614,28 +1740,6 @@ end
 /-- The parameter names, with a bang on each one whose type is a machine word (`ZNat`, `Word`). -/
 def bangWords (tys : List String) (ps : Array String) : Array String :=
   (ps.toList.zip tys).toArray.map fun (p, t) => if t == "ZNat" || t == "Word" then "!" ++ p else p
-
-/-- Recognize the exact zero/head, successor/tail recurrence. Leave the
-    empty case to the source function: its result may depend on the index. -/
-private def indexCtor? (d : Decl .pure) (body : Code .pure) : EmitM (Option String) := do
-  let #[t,i] := d.params | return none
-  let .cases cs := body | return none
-  let #[.alt _ #[] _, .alt cons #[x,xs] k] := cs.alts | return none
-  let .let z (.let test (.cases cond)) := k | return none
-  let .lit (.nat 0) := z.value | return none
-  let .const `Nat.decEq _ #[.fvar a,.fvar b] := test.value | return none
-  unless cs.discr == t.fvarId && a == i.fvarId && b == z.fvarId &&
-      cond.discr == test.fvarId do return none
-  let #[.alt `Bool.true #[] (.return head), .alt `Bool.false #[] no] := cond.alts | return none
-  let .let one (.let pred (.let call (.return r))) := no | return none
-  let .lit (.nat 1) := one.value | return none
-  let .const `Nat.sub _ #[.fvar ix,.fvar y] := pred.value | return none
-  let .const self _ #[.fvar tail,.fvar j] := call.value | return none
-  unless head == x.fvarId && ix == i.fvarId && y == one.fvarId && self == d.name &&
-      tail == xs.fvarId && j == pred.fvarId && r == call.fvarId &&
-      (← hsTyM i.type) == "ZNat" && (← ctorFieldTys cons) == [← declRetM d, ← hsTyM t.type] &&
-      (← hsTyM t.type) == typeName cs.typeName do return none
-  return some (ctorName cons)
 
 private def indexWorker (n sig cons : String) : String :=
   s!"\{-# INLINE {n} #-}\n{n} :: {sig}\n" ++
@@ -1657,6 +1761,7 @@ private structure SmallValue where
   deriving Inhabited
 
 private structure FoldPlan where
+  arith : Array (Bool × String × String × String) := #[]
   simplifyZero : Bool := false
   vars : Std.HashMap FVarId SmallValue := {}
   ops : Array String := #[]
@@ -1720,13 +1825,15 @@ private partial def planCall (n : Name) (args : Array (Arg .pure)) (st : FoldPla
     if st.simplifyZero && (x == "0##" || y == "0##") then
       let value := if n == `Nat.mul then "0##" else if x == "0##" then y else x
       return some (st, scalar value)
+    if st.simplifyZero && n == `Nat.mul && (x == "1##" || y == "1##") then
+      return some (st, scalar (if x == "1##" then y else x))
     let z := s!"r{st.ops.size}#"
     let op := if n == `Nat.mul then s!"timesWord2# {x} {y} of \{ (# 0##, {z} #)"
               else s!"addWordC# {x} {y} of \{ (# {z}, 0# #)"
     let addField := if n == `Nat.add && st.ops == #["recurse"] then
         if x == "s0#" && y != x then some y else if y == "s0#" && x != y then some x else none
       else none
-    return some ({st with ops := st.ops.push op, addField}, scalar z)
+    return some ({st with ops := st.ops.push op, arith := st.arith.push (n == `Nat.mul,x,y,z), addField}, scalar z)
   if let some (.ctorInfo info) := (← getEnv).find? n then
     unless info.numParams == 0 && info.numFields == vs.size &&
         (← ctorFieldTys n).all (· == "ZNat") do return none
@@ -1805,6 +1912,97 @@ private def registerPacked (table recName : Name) (entry : String) (width : Nat)
   modify fun s => {s with packed := s.packed.insert ty layout}
   return some ty
 
+-- Bound each intermediate in the arithmetic DAG, including expressions
+-- which are not returned. One OR test then guards the entire straight-line
+-- block. The ordinary checked worker remains available for larger operands.
+private def boundedBlock? (plan : FoldPlan) (output checked : String) : Option String := do
+  unless plan.arith.size >= 16 do failure
+  let mut bounds : Std.HashMap String Nat := {}
+  let mut inputs : List String := []
+  let mut bindings := #[]
+  for (mul,x,y,z) in plan.arith do
+    for arg in [x,y] do
+      unless bounds.contains arg do
+        if arg.endsWith "##" then
+          let some v := (arg.dropEnd 2).toString.toNat? | failure
+          bounds := bounds.insert arg v
+        else
+          unless arg.startsWith "s" || arg.startsWith "f" do failure
+          inputs := arg :: inputs
+          bounds := bounds.insert arg (2^30-1)
+    let n := if mul then bounds[x]! * bounds[y]! else bounds[x]! + bounds[y]!
+    if n >= 2^64 then failure
+    bounds := bounds.insert z n
+    let op := if mul then "timesWord#" else "plusWord#"
+    bindings := bindings.push s!"{z} = {op} {x} {y}"
+  let mask := inputs.foldl (fun a x => s!"(or# {x} {a})") "0##"
+  return s!"case finiteBitSize (0 :: Word) == 64 && isTrue# (ltWord# {mask} 1073741824##) of \{ True -> let \{ {"; ".intercalate bindings.toList} } in {output}; _ -> {checked} }"
+
+-- Identify an associative composition on the live components. For affine
+-- maps (a,b) <> (u,v) = (a*u, a*v+b). For unit upper triangular matrices
+-- (a,b,c) <> (u,v,w) = (a+u, b+v+a*w, c+w). In both cases the initial
+-- record is the identity. Accumulate the prefix on the LEFT, preserving
+-- order even when successive elements do not commute.
+private def prefixFold? (plan : FoldPlan) (init out : SmallValue)
+    (nil cons bindings input fail : String) : Option String := do
+  let some ctor := init.ctor | failure
+  let active := (Array.range out.fields.size).filter fun i =>
+    out.fields[i]! != s!"s{i}#" && !(init.fields[i]! == "0##" && out.fields[i]! == "0##")
+  let seed := active.map fun i => init.fields[i]!
+  let res := active.map fun i => out.fields[i]!
+  let vars := active.map fun i => s!"s{i}#"
+  let field := fun (x : String) => x.startsWith "f"
+  let mut args := ""
+  let mut body := ""
+  let mut large := ""
+  let mut asPattern := ""
+  if let #[scale,bias] := vars then
+    unless seed == #["1##","0##"] do failure
+    let (factor,ops) ← match plan.arith.toList with
+      | (false,x,"1##",r) :: rest => do
+        unless field x do failure
+        pure (s!"(plusWord# {x} 1##)", (r,rest))
+      | (true,x,_,_) :: _ => do
+        unless field x do failure
+        pure (x,(x,plan.arith.toList))
+      | _ => none
+    let (m,[(true,p,q,u),(true,r,s,v),(false,t,b,w)]) := ops | failure
+    unless p == m && r == m && q == scale && s == bias && t == v && field b &&
+        res == #[u,w] do failure
+    args := "a b"
+    -- If a prefix outgrows a word, resume at this element with Naturals.
+    -- An out-of-range key still requires the original table lookup.
+    let resume := "large word (NS a) (NS b)"
+    asPattern := "word@"
+    body := s!"case timesWord2# a {factor} of \{ (# 0##, x #) -> " ++
+      s!"case timesWord2# a {b} of \{ (# 0##, y #) -> " ++
+      s!"case addWordC# b y of \{ (# z, 0# #) -> go rest x z; _ -> {resume} }; _ -> {resume} }; _ -> {resume} }"
+    let result := init.fields.mapIdx fun idx f =>
+      if idx == active[0]! then "a" else if idx == active[1]! then "b" else s!"(NS {f})"
+    large := s!"          large {nil} a b = {ctorName ctor} {" ".intercalate result.toList}\n" ++
+      s!"          large ({cons} (NS ix) rest) !a !b | isTrue# (ltWord# ix 8##) =\n" ++
+      s!"            let \{ {bindings} } in large rest (natMul a (NS {factor})) (natAdd b (natMul a (NS {b})))\n" ++
+      s!"          large _ _ _ = {fail}\n"
+  else
+    let #[i,j,k] := vars | failure
+    unless seed == #["0##","0##","0##"] do failure
+    let #[(false,p,u,x),(true,q,r,y),(false,s,t,z),(false,v,w,h)] := plan.arith | failure
+    unless ((p == i && u == q) || (u == i && p == q)) && field q && r == k && s == j && t == y &&
+        v == k && field w && res == #[x,z,h] do failure
+    args := "a b c"
+    body := s!"case addWordC# a {q} of \{ (# x, 0# #) -> " ++
+      s!"case timesWord2# a {w} of \{ (# 0##, y #) -> " ++
+      s!"case addWordC# b y of \{ (# z, 0# #) -> " ++
+      s!"case addWordC# c {w} of \{ (# d, 0# #) -> go rest x z d; _ -> {fail} }; _ -> {fail} }; _ -> {fail} }; _ -> {fail} }"
+  let mut values := init.fields
+  for i in active, x in ["a","b","c"] do values := values.set! i x
+  let boxed := " ".intercalate (values.toList.map fun x => s!"(NS {x})")
+  let ignored := " ".intercalate (List.replicate active.size "_")
+  return s!"      let go {nil} {args} = {ctorName ctor} {boxed}\n" ++
+    s!"          go {asPattern}({cons} (NS ix) rest) {args} | isTrue# (ltWord# ix 8##) =\n" ++
+    s!"            let \{ {bindings} } in {body}\n          go _ {ignored} = {fail}\n" ++ large ++
+    s!"      in go {input} {" ".intercalate seed.toList}\n"
+
 private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
     (ret : String) : EmitM (Option String) := do
   if (← get).fast then return none
@@ -1882,6 +2080,10 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
   let mut expr := ok out.fields
   for op in plan.ops.reverse do
     let test := if op == "recurse" then s!"go rest of \{ {ok recVars}" else op
+    if op == "recurse" && plan.ops[0]? == some "recurse" && (← get).packTables then
+      if let some fast := boundedBlock? plan (ok out.fields) expr then
+        modify fun state => {state with usesBounded := true}
+        expr := fast
     expr := s!"case {test} ->\n        {expr}; _ -> {bad} }"
   let boxed := " ".intercalate (recVars.toList.map fun x => s!"(NS {x})")
   let result := match v.ctor with | some n => ctorName n ++ " " ++ boxed | none => boxed
@@ -1902,6 +2104,7 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
     -- A zero column can force an accumulator to stay zero throughout the
     -- fold. Start with all zero initial fields and drop assumptions until
     -- the step preserves every remaining one. Guard at the table boundary.
+    let forward := fun p o => prefixFold? p v o (ctorName nil) (ctorName cons) bindings ps[1]! (slow ++ " " ++ args)
     let mut branches := ""
     if used.length <= 4 && size > 1 && plan.ops.size >= 6 then
       let mut variants : List (Nat × String) := []
@@ -1920,19 +2123,20 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
             if keep.size < zero.size then
               zero := keep
               continue
-            if zero.isEmpty || sp.ops.size + 3 > plan.ops.size then break
+            let direct := forward sp o
+            if direct.isNone && (zero.isEmpty || sp.ops.size + 3 > plan.ops.size) then break
             let mut body := ok o.fields
             for op in sp.ops.reverse do
               let test := if op == "recurse" then s!"go rest of \{ {ok recVars}" else op
               body := s!"case {test} ->\n        {body}; _ -> {bad} }"
             let guard := if i == j then s!"col{i}" else s!"(or# col{i} col{j})"
-            let code := s!"      | isTrue# (eqWord# {guard} 0##) ->\n" ++ render body
-            variants := (sp.ops.size,code) :: variants
+            let code := s!"      | isTrue# (eqWord# {guard} 0##) ->\n" ++ direct.getD (render body)
+            variants := (if direct.isSome then 0 else sp.ops.size,code) :: variants
             break
-      branches := String.join (((variants.mergeSort fun a b => a.1 <= b.1).take 3).map Prod.snd)
+      branches := String.join (((variants.mergeSort fun a b => a.1 <= b.1).take 4).map Prod.snd)
     let defaultCase := if branches.isEmpty then " ->\n" else "\n" ++ branches ++ "      | otherwise ->\n"
     return some <| s!"case {ps[0]!} of\n    Row_{ty} _ _ (Hit_{ty} {cols}) _" ++
-      defaultCase ++ render expr ++ s!"    _ -> {slow} {args}"
+      defaultCase ++ (forward plan out).getD (render expr) ++ s!"    _ -> {slow} {args}"
   return some <| s!"case go {ps[1]!} of \{ {ok recVars} -> {result}; _ -> {slow} {args} }\n" ++
     s!"  where\n    go {ctorName nil} = {ok v.fields}\n" ++
     s!"    go ({ctorName cons} key rest) = case {fnName getEntry} {ps[0]!} key of \{\n" ++
@@ -1954,13 +2158,15 @@ def hsDecl (d : Decl .pure) : EmitM String := do
   let args := " ".intercalate bps.toList
   let fallback := s!"big_{n} :: {sig}\nbig_{n} {args} =\n  let \{ {n} = big_{n} } in\n  {text}\n"
   unless (← get).fast do
+    if let some rev ← linearReverse? d body then
+      return s!"{n} :: {sig}\n{n} = {rev}\n"
     if let some cons ← indexCtor? d body then
       modify fun s => {s with usesWordKernels := true}
       return indexWorker n sig cons ++ fallback
     if let some worker ← smallFold? d body ps ret then
       modify fun s => {s with usesWordKernels := true}
       -- Inline the wrapper so a caller can consume record fields directly.
-      let pragma := if ret == "ZNat" then "" else s!"\{-# INLINE {n} #-}\n"
+      let pragma := if ret == "ZNat" && !(← get).packTables then "" else s!"\{-# INLINE {n} #-}\n"
       return s!"{pragma}{n} :: {sig}\n{n} {args} =\n  {worker}\n\n{fallback}"
   let some h ← hoistPlan d body
     | return s!"{n} :: {sig}\n{n} {" ".intercalate bps.toList} =\n{pad 1}{text}\n"
@@ -2124,6 +2330,56 @@ def dataDecl (t : Name) : EmitM String := do
     return s!"data {head} = {" | ".intercalate cs.toList}\n"
   | _ => unsupported s!"type {t}"; return ""
 
+-- A membership scan over optional leading Nat keys. Require both recursive
+-- calls to advance exactly one row, with the original key.
+private def membership? (d : Decl .pure) (body : Code .pure) :
+    EmitM (Option (String × String × String × String × String)) := do
+  let #[i,t] := d.params | return none
+  let .cases rows := body | return none
+  let #[.alt nil #[] (.let no (.return v)), .alt add #[l,_,rs] (.cases keys)] := rows.alts | return none
+  let .const `Bool.false _ #[] := no.value | return none
+  let #[.alt _ #[] skip, .alt sym #[j,_] (.let eq (.cases cond))] := keys.alts | return none
+  let .const cmp _ #[.fvar a,.fvar b] := eq.value | return none
+  let #[.alt `Bool.false #[] miss,.alt `Bool.true #[] (.return yes)] := cond.alts | return none
+  for branch in [skip,miss] do
+    let .let call (.return result) := branch | return none
+    let .const f _ #[.fvar k,.fvar tail] := call.value | return none
+    unless f == d.name && k == i.fvarId && tail == rs.fvarId && result == call.fvarId do return none
+  let ty := typeName rows.typeName
+  let key := typeName keys.typeName
+  unless rows.discr == t.fvarId && no.fvarId == v && keys.discr == l.fvarId &&
+      (cmp == `Nat.beq || cmp == `Nat.decEq) && a == i.fvarId && b == j.fvarId &&
+      cond.discr == eq.fvarId && yes == eq.fvarId && (← hsTyM i.type) == "ZNat" &&
+      (← hsTyM t.type) == ty && (← ctorFieldTys sym) == ["ZNat",key] &&
+      (← ctorFieldTys add) == [key,key,ty] do return none
+  return some (ty, key, ctorName nil, ctorName add, ctorName sym)
+
+-- Keep the mask lazy so constructing or taking the tail stays O(1).
+private def membershipData (ty key nil add sym : String) : String :=
+  s!"data {ty} = {nil} | Indexed_{ty} !{key} !{key} !{ty} Word
+pattern {add} l r xs <- Indexed_{ty} l r xs _ where
+  {add} l r xs = let t = Indexed_{ty} l r xs (mask_{ty} t) in t
+\{-# COMPLETE {add}, {nil} #-}
+mask_{ty} t = loop t 0##
+  where
+    loop {nil} acc = W# acc
+    loop (Indexed_{ty} ({sym} (NS i) _) _ rest _) acc
+      | finiteBitSize (0 :: Word) == 64 && isTrue# (ltWord# i 64##) = loop rest (or# acc (uncheckedShiftL# 1## (word2Int# i)))
+    loop (Indexed_{ty} _ _ rest _) acc = loop rest acc
+"
+
+private def membershipFn (ty f original : String) : String :=
+  s!"{f} :: ZNat -> {ty} -> Bool
+\{-# INLINE {f} #-}
+{f} (NS i) (Indexed_{ty} _ _ _ (W# mask))
+  | finiteBitSize (0 :: Word) == 64 && isTrue# (ltWord# i 64##) =
+    isTrue# (eqWord# (and# (uncheckedShiftRL# mask (word2Int# i)) 1##) 1##)
+{f} i rs = fallback_{f} i rs
+fallback_{f} = {f}
+  where
+    {original.replace "\n" "\n    "}
+"
+
 /-- Batch mode adds ordered, strict scalar maps alongside the normal exact
     entry points. The argument tuples keep all inputs to a call together. -/
 private def batchDecl (d : Decl .pure) : EmitM String := do
@@ -2146,6 +2402,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let mut core : Array String := #[]
     let mut i := 0
     let mut vi := 0
+    let mut masks : Array ((String × String × String × String × String) × String × Nat) := #[]
     while i < (← get).queue.size || vi < (← get).vqueue.size do
       if i < (← get).queue.size then
         let n := (← get).queue[i]!
@@ -2158,6 +2415,10 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
               if pureScan n body then
                 let ty ← hsTyM d.params[0]!.type
                 modify fun st => {st with scans := st.scans.push (ty, fnName n, hs.size)}
+          if (← get).packTables && d.params.size == 2 && (← declRetM d) == "Bool" then
+            if let .code body := d.value then
+              if let some m ← membership? d body then
+                masks := masks.push (m,fnName n,hs.size)
           let text ← hsDecl d
           if !text.isEmpty then api := api.push (fnName n)
           hs := hs.push text
@@ -2189,6 +2450,16 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
             original.replace "\n" "\n    ")
         datas := datas.push (packedData ty layout (scan.map (fun (_,f,_) => f)))
         api := api.push s!"{ty}({layout.empty}, {layout.entry})"
+      else if let some ((_,key,nil,add,sym),f,idx) := masks.find? (fun (m,_,_) => m.1 == ty) then
+        modify fun st => {st with usesWordKernels := true}
+        hs := hs.set! idx (membershipFn ty f hs[idx]!)
+        datas := datas.push (membershipData ty key nil add sym)
+        api := api.push s!"{ty}({nil}, {add})"
+      else if let some indexes := (← get).indexes[name]? then
+        let some (.inductInfo info) := (← getEnv).find? name | unreachable!
+        let ctor := info.ctors.head!
+        datas := datas.push (indexedRecord ty (ctorName ctor) (← ctorFieldTys ctor) indexes)
+        api := api.push s!"{ty}({ctorName ctor})"
       else
         datas := datas.push ordinary
         if !ordinary.isEmpty then api := api.push s!"{ty}(..)"
@@ -2209,13 +2480,15 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let cbvFlag := if fixedWidth then [] else ["{-# OPTIONS_GHC -fworker-wrapper-cbv #-}"]
     let kernels := (← get).usesWordKernels
     let extensions := if kernels then ["{-# LANGUAGE MagicHash, UnboxedTuples #-}"] else []
-    let imports := if kernels then ["import GHC.Exts (timesWord2#, addWordC#, minusWord#)", "import GHC.Num.Natural (Natural(NS))"] else []
+    let imports := if kernels then ["import GHC.Exts (plusWord#, timesWord#, timesWord2#, addWordC#, minusWord#)", "import GHC.Num.Natural (Natural(NS))"] else []
     let imports := if batch then imports ++ ["import qualified Zempic.Batch as Batch"] else imports
-    let packed := !(← get).packed.isEmpty
-    let extensions := if packed then extensions ++ ["{-# LANGUAGE PatternSynonyms #-}"] else extensions
-    let imports := if packed then imports ++ ["import Data.Bits (finiteBitSize)",
+    let packed := !(← get).packed.isEmpty || !masks.isEmpty
+    let indexed := !(← get).indexes.isEmpty
+    let imports := if indexed then "import qualified Data.Array as ZA" :: imports else imports
+    let extensions := if packed || indexed then extensions ++ ["{-# LANGUAGE PatternSynonyms #-}"] else extensions
+    let imports := if packed || (← get).usesBounded then imports ++ ["import Data.Bits (finiteBitSize)",
       "import GHC.Exts (Word(W#), isTrue#, eqWord#, ltWord#, or#, and#, uncheckedShiftL#, uncheckedShiftRL#, word2Int#, (*#), (+#))"] else imports
-    let exports := if packed then " (" ++ ", ".intercalate api.toList ++ ")" else ""
+    let exports := if packed || indexed then " (" ++ ", ".intercalate api.toList ++ ")" else ""
     let header := "\n".intercalate (extensions ++ [
       "{-# LANGUAGE BangPatterns, ScopedTypeVariables, KindSignatures #-}",
       "{-# OPTIONS_GHC -Wno-unused-matches -Wno-unused-imports #-}",

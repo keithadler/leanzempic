@@ -21,12 +21,12 @@ The latest search added four Wenzel_16 certificates and one Zantema_04 certifica
 
 | Median time for eight workloads (ms) | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Serial, summed per-system times | 2,067.54 | 621.93 | 2,452.35 |
+| Serial, summed per-system times | 1,346.43 | 248.26 | 1,819.98 |
 
-In a separate comparison on the same Apple M3, switching on packed tables
-reduced Leanzempic’s median from **521.41 to 402.88 ms** (22.7%).
-The three-engine run above varied more, from 412.13 to 1,006.14 ms for
-Leanzempic, with a higher median than the prior 547.14 ms.
+On one Apple M3 thread, Leanzempic took **248.26 ms** at the median,
+with rounds ranging from 239.20 to 407.14 ms. Native Lean took
+5.42× as long and handwritten Haskell took 7.33× as long.
+All 804 certificates replayed individually on all three engines.
 
 The benchmark uses seven measured rounds after warmup. Timings exclude
 startup, input parsing and certificate discovery. Earlier four-worker
@@ -375,6 +375,25 @@ Only selected scalar and small record folds use the packed representation.
 For an eligible recursive fold, the compiler can also check a column for
 zero once and skip operations that stay zero throughout the fold. It may
 cache one pure Boolean scan of the entire table, including any unpacked tail.
+For membership checks on the leading keys of linked rows, a lazy word caches
+keys 0–63 on 64-bit hosts. Larger keys still use the original scan. The
+option also enables skipping a safe scalar computation in a final call
+when the callee returns zero solely because its first argument is zero.
+
+For repeated indexing of a Nat chain stored in a record, the compiler can
+attach a lazy array to the record. Its first lookup builds an index for
+up to 4,096 entries. Out-of-range queries use the original function,
+including its behavior on an empty chain. These modules import
+`Data.Array` from GHC's `array` package.
+
+The compiler recognizes affine maps and unit upper triangular matrices
+with identity seeds. It composes them in input order using a strict loop.
+An affine calculation that overflows continues with arbitrary precision.
+For larger arithmetic blocks the compiler can prove an upper bound for
+each intermediate assuming inputs below 2³⁰. A single runtime check of
+the inputs enables word arithmetic on 64-bit machines. Otherwise the
+usual per-operation overflow checks apply.
+
 The generated module exports the original constructors via pattern synonyms
 and hides the internal cache. This trades memory for repeated lookup speed.
 It is tested against independent arithmetic, without a formal compiler proof.

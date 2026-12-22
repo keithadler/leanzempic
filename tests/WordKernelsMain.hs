@@ -6,6 +6,40 @@ import WordKernels
 main :: IO ()
 main = do
   let vals = [0,1,2,3,4,5,2^32,2^64-1,2^64,2^101]
+  let pack = foldr ZC_KeysK_more ZC_KeysK_nil
+      unpack ZC_KeysK_nil = []
+      unpack (ZC_KeysK_more x xs) = x : unpack xs
+      rows = [[],[63,7],[64],[2^100],[0],[63]]
+      table = foldr (\xs -> ZC_RowsK_add (pack xs) (pack [3])) ZC_RowsK_done rows
+  forM_ (vals ++ [7,62,63,64,65,2^100]) $ \i -> do
+    unless (z_containsK i table == elem i [0,63,64,2^100]) $ error "membership"
+    unless (z_unguardedK 0 i == 2*i*i) $ error "nonzero branch"
+    unless (z_guardK i i == (if i == 0 then 0 else i+2*i*i)) $ error "guard"
+  forM_ [[],vals,take 10000 (cycle vals)] $ \xs ->
+    unless (unpack (z_reverseK (pack xs)) == reverse xs &&
+            unpack (z_keepK (pack xs)) == xs) $ error "reverse"
+  forM_ [0,1,2,255,2^30-1,2^30,2^64-1,2^100] $ \n -> do
+    let entries = [(n,7),(2,1),(5,4),(0,n)] ++ replicate 4 (3,2)
+        t = foldr (ZC_EnvK_put . uncurry ZC_AffineK_mk) ZC_EnvK_nil entries
+        get i = entries !! fromIntegral i
+        shear i (a,b,c) = let (x,y) = get i in (a+x,b+x*c,c+y)
+        wide i xs = let (x,y) = get i in zipWith (\a b -> x*a+y*b) xs (drop 1 (cycle xs))
+    forM_ [[],[0],[0,1,2,3],[3,2,1,0],take 40 (cycle [0,1,7])] $ \ks -> do
+      let ZC_TripleK_mk a b c = z_shearK t (pack ks)
+          ZC_WideK_mk d e f g h j = z_wideK t (pack ks)
+      unless ((a,b,c) == foldr shear (0,0,0) ks && [d,e,f,g,h,j] == foldr wide [1..6] ks) $
+        error ("composition or checked block " ++ show (n,ks))
+  let indexed = ZC_IndexK_mk (pack [2^100]) (pack [10..4110])
+  forM_ [0,1,4095,4096,4101,2^101] $ \i -> do
+    let left = if i == 0 then 2^100 else i-1+17
+        right = if i <= 4100 then i+10 else i-4101+17
+    unless (z_sumAtK indexed i == left+right) $ error "indexed projection"
+  let affine = foldr ZC_EnvK_put ZC_EnvK_nil (replicate 8 (ZC_AffineK_mk 255 9))
+  forM_ [[],[8],[2^100]] $ \suffix -> do
+    let keys = replicate 32 0 ++ suffix
+        step i (a,b) = if i < 8 then (255*a,255*b+9) else (a,b+i-8)
+        ZC_AffineK_mk x y = z_foldK affine (pack keys)
+    unless ((x,y) == foldr step (1,0) keys) $ error "exact affine continuation"
   -- The batch wrapper preserves order, duplicates and partial final chunks.
   let tuples = [(x,y,z,x) | x <- vals, y <- vals, z <- vals]
       reference = [a*b+c*d | (a,b,c,d) <- tuples]

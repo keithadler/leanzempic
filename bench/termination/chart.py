@@ -1,6 +1,5 @@
 """Render the README graphic from the checked benchmark summaries."""
 import csv
-import statistics
 from pathlib import Path
 from subprocess import run
 
@@ -49,14 +48,9 @@ for i,(name,group) in enumerate([('Wenzel_16',wenzel),('All families',cov)]):
     bar(955,y+22,422,'#334155')
     bar(955,y+22,422*total/len(group),teal)
     label(955,y+75,f'{100*total/len(group):.2f}% certified',22,muted)
-if (out / 'table_comparison.csv').exists():
-    pairs = rows('table_comparison.csv')
-    def median(key):
-        return statistics.median(sum(int(r[key]) for r in pairs if int(r['round']) == j)
-                                 for j in range(1, 8)) / 1e6
-    label(54,566,f"Separate paired run   /   Leanzempic with packing off: {median('plain_ns'):.2f} ms    •    packing on: {median('packed_ns'):.2f} ms",23,teal)
-else:
-    label(54,566,'One thread per engine. Each round sums checking time across all 1,658 systems and eight workloads.',23,muted)
+lo, hi = next((float(r['min_ms']), float(r['max_ms'])) for r in rows('timings.csv')
+              if r['method'] == 'total' and r['engine'] == 'Generated')
+label(54,566,f'Leanzempic range across seven serial rounds    {lo:,.2f}–{hi:,.2f} ms    •    Eight workloads per round',23,teal)
 label(54,605,'Median of seven rounds after warmup. Timings exclude search, parsing and startup.',23,muted)
 svg.append('</svg>')
 (here/'benchmark.svg').write_text('\n'.join(svg)+'\n')

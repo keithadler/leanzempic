@@ -1,5 +1,7 @@
 """Compare exact generated Haskell with and without packed tables, serially."""
+import argparse
 import csv
+from pathlib import Path
 import statistics
 import subprocess
 
@@ -7,11 +9,9 @@ from batch import expected
 from full import METHODS, OUT, ROOT, run, ENGINES
 
 
-def main():
+def unpacked_source(temp):
     # Change only the emitter option. Use an isolated build directory
     # because both copies generate a module called FullCheck.
-    temp = OUT.parent / "plain"
-    temp.mkdir(exist_ok=True)
     source = (ROOT / "bench/termination/Full.lean").read_text()
     option = "set_option zempic.packTables true in"
     if source.count(option) != 1:
@@ -21,15 +21,30 @@ def main():
     path = temp / "Plain.lean"
     path.write_text(plain)
     subprocess.run(["lake", "env", "lean", path], check=True, cwd=ROOT)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path,
+                        help="compare with a trusted earlier FullCheck.hs using the same checker and driver")
+    baseline = parser.parse_args().baseline
+    temp = OUT.parent / ("before" if baseline else "plain")
+    temp.mkdir(exist_ok=True)
+    if baseline:
+        (temp / "FullCheck.hs").write_bytes(baseline.read_bytes())
+        output, name, fields = "compiler_comparison.csv", "Before", ["before_ns", "after_ns"]
+    else:
+        unpacked_source(temp)
+        output, name, fields = "table_comparison.csv", "Plain", ["plain_ns", "packed_ns"]
     subprocess.run(["ghc", "-O2", "-iruntime", f"-i{temp}", "-outputdir", temp,
                     "bench/termination/FullMain.hs", "-o", temp / "check"], cwd=ROOT, check=True)
-    ENGINES["Plain"] = [temp / "check", "generated"]
+    ENGINES[name] = [temp / "check", "generated"]
     answers = expected()
-    engines = ["Plain", "Generated"]
+    engines = [name, "Generated"]
     samples = {e: [] for e in engines}
-    with (OUT / "table_comparison.csv").open("w") as f:
+    with (OUT / output).open("w") as f:
         writer = csv.writer(f)
-        writer.writerow(["round", "method", "first", "plain_ns", "packed_ns"])
+        writer.writerow(["round", "method", "first", *fields])
         for rnd in range(8):
             totals = dict.fromkeys(engines, 0)
             for j, method in enumerate(METHODS):
@@ -40,7 +55,7 @@ def main():
                                     method, answers[method]))
                     totals[e] += ns[e]
                 if rnd:
-                    writer.writerow([rnd, method, order[0], ns["Plain"], ns["Generated"]])
+                    writer.writerow([rnd, method, order[0], ns[name], ns["Generated"]])
             print("paired", rnd, {k: round(v/1e6, 2) for k,v in totals.items()}, flush=True)
             if rnd:
                 for e in engines:

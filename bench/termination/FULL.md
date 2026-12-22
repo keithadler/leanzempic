@@ -2,15 +2,118 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Single-threaded replay with packed tables
+## Single-threaded replay with composition and indexed record fields
+
+![Single-threaded certificate checking](benchmark.png)
+
+The median for Leanzempic was **248.26 ms**. 4 of seven rounds finished
+under 250 ms. We used the same checker, 1,658 systems and saved proposals
+as the preceding 306.37 ms run. All 92,848 masks matched across runs.
+All three implementations matched the independent reference and replayed
+all 804 witnesses individually. The other 854 systems remain undecided.
+
+The Apple M3 ran Lean 4.36.0 and GHC 9.14.1 with `-O2`. Each engine
+ran on one thread. After a warmup, the harness rotated engine order
+over seven rounds. Each total sums per-system checking time across all
+eight workloads. The combined row is the median of those totals.
+Search, parsing and startup are excluded. Lazy index construction during
+checking is included. The prior column is historical and can reflect
+differences in machine load.
+
+| Median (ms) | Native Lean | Leanzempic | Handwritten Haskell | Prior Leanzempic |
+|---|---:|---:|---:|---:|
+| Additive | 84.62 | 24.33 | 210.43 | 25.03 |
+| Polynomial | 472.47 | 51.19 | 485.55 | 69.78 |
+| Triangular matrix | 188.15 | 52.10 | 388.37 | 52.99 |
+| Dependency pairs | 186.30 | 47.97 | 351.92 | 50.95 |
+| 2D plans | 43.33 | 19.37 | 89.07 | 19.16 |
+| Extended plans | 274.73 | 43.09 | 243.14 | 49.82 |
+| Targeted plans | 111.61 | 16.70 | 118.09 | 37.98 |
+| Loop checks | 6.07 | 0.29 | 0.84 | 0.29 |
+| Combined | 1,346.43 | 248.26 | 1,819.98 | 306.37 |
+
+| Engine | Minimum round (ms) | Maximum round (ms) |
+|---|---:|---:|
+| Native Lean | 1,298.07 | 2,748.34 |
+| Leanzempic | 239.20 | 407.14 |
+| Handwritten Haskell | 1,714.75 | 3,333.10 |
+
+The compiler composes affine and triangular transformations in a strict
+forward loop. It inlines packed sums for dependency pairs and checks
+operand bounds once for eligible large arithmetic blocks in the plan
+workloads. Targeted plans benefit from lazy indexes on record fields.
+The [kernel tests](../../tests/WordKernels.lean) and [independent Haskell
+checks](../../tests/WordKernelsMain.hs) exercise noncommuting inputs,
+large operands, overflow followed by an out-of-range key, and lookups
+on both sides of the 4,096-entry cache limit.
+
+## Serial replay with cached membership and linear reversal
+
+On Apple M3, Lean 4.36.0 and GHC 9.14.1 with `-O2`, Leanzempic took
+**306.37 ms** at the median. All three implementations ran serially.
+We replayed the same candidates as commit `6c4c1dd`. All 92,848 masks
+(1,658 systems × eight workloads × seven rounds) matched that run.
+Each round sums checking time, excluding discovery, parsing and startup.
+Engine order rotates after a warmup. The combined row reports the median
+of the round totals. Individual rows have their own medians.
+
+| Median (ms) | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 81.57 | 25.03 | 172.48 |
+| Polynomial | 423.62 | 69.78 | 440.66 |
+| Triangular matrix | 186.96 | 52.99 | 347.67 |
+| Dependency pairs | 186.06 | 50.95 | 358.70 |
+| 2D plans | 42.71 | 19.16 | 88.86 |
+| Extended plans | 258.47 | 49.82 | 230.66 |
+| Targeted plans | 110.78 | 37.98 | 97.86 |
+| Loop checks | 5.97 | 0.29 | 0.77 |
+| Combined | 1,298.78 | 306.37 | 1,742.49 |
+
+| Engine | Minimum round (ms) | Maximum round (ms) |
+|---|---:|---:|
+| Native Lean | 1,283.50 | 1,324.14 |
+| Leanzempic | 303.35 | 319.21 |
+| Handwritten Haskell | 1,715.46 | 1,788.10 |
+
+The checker and candidate search are unchanged. The compiler checks the
+definitions of both reverse and append before replacing repeated singleton
+appends with a linear accumulator. With packed tables enabled, it also
+recognizes membership scans over the first key of each row. A lazy bit mask
+covers keys 0 through 63 on 64-bit targets. Other queries use the original
+scan. The first lookup pays for building the mask. For a final call whose
+first argument being zero guarantees a zero result, the emitter can skip
+computing a safe scalar second argument.
+
+### Paired comparison with `6c4c1dd`
+
+In a separate paired run, the previous compiler took **421.55 ms** and the
+updated one took **368.69 ms** at the median (12.5% less time).
+The new build won all seven measured rounds. We alternated the order
+for each workload and round after a warmup, checking every mask against
+the reference. Both builds used the same serial driver and GHC flags.
+To reproduce, save the earlier generated module before rebuilding and run
+`python3 -B bench/termination/compare_tables.py --baseline previous/FullCheck.hs`
+after the full replay. Results go to `build/termination/full/compiler_comparison.csv`.
+
+| Workload (ms) | Previous | Updated |
+|---|---:|---:|
+| additive | 26.91 | 26.73 |
+| polynomial | 71.98 | 80.30 |
+| matrix | 60.16 | 63.83 |
+| dp | 96.19 | 61.20 |
+| plan | 26.31 | 22.42 |
+| extended | 57.21 | 54.83 |
+| target | 65.86 | 44.53 |
+| loop | 0.31 | 0.31 |
+| Combined | 421.55 | 368.69 |
+
+## Previous single-threaded replay with packed tables
 
 The generated Haskell took **621.93 ms** at the median on Apple M3.
 The checker logic and candidate files are unchanged from `2410431`.
 The Lean file enables `zempic.packTables` only at extraction. No engine
 used parallel batches. Previous serial medians of 547.14 and 479.87 ms
 are historical measurements, so differences include machine variability.
-
-![Single-threaded certificate checking](benchmark.png)
 
 [The compiler](../../Zempic/Emit.lean) packs small table columns lazily
 and reuses a pure table predicate. On eligible folds it specializes up to

@@ -16,6 +16,13 @@ grep -q 'Hit_ZT_EnvK' build/WordKernels.hs
 grep -q 'memo_z_allZeroK' build/WordKernels.hs
 grep -q 'big_z_foldK ::' build/WordKernels.hs
 grep -q 'big_z_addK ::' build/WordKernels.hs
+grep -q 'z_reverseK = go ZC_KeysK_nil' build/WordKernels.hs
+grep -q 'mask_ZT_RowsK' build/WordKernels.hs
+grep -q 'then 0 else z_dotK' build/WordKernels.hs
+grep -q 'go ZC_KeysK_nil a b c' build/WordKernels.hs
+grep -q 'large word (NS a) (NS b)' build/WordKernels.hs
+grep -q '1073741824##' build/WordKernels.hs
+grep -q 'index_ZT_IndexK_1' build/WordKernels.hs
 grep -q 'INLINE z_atK' build/WordKernels.hs
 ghc_ tests word-kernels "-threaded -rtsopts WordKernelsMain.hs"
 build/word-kernels +RTS -N2 -RTS
