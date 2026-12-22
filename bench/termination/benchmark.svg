@@ -5,24 +5,24 @@
 <text x="54" y="178" font-size="27" fill="#f1f5f9" font-weight="600">Median checking time</text>
 <text x="955" y="178" font-size="27" fill="#f1f5f9" font-weight="600">Certificate coverage</text>
 <text x="54" y="262" font-size="25" fill="#f1f5f9" font-weight="400">Leanzempic</text>
-<rect x="310" y="244" width="60.02" height="19" rx="4" fill="#2dd4bf"/>
-<text x="384.0199013504017" y="262" font-size="22" fill="#2dd4bf" font-weight="600">248.26 ms</text>
+<rect x="310" y="244" width="57.34" height="19" rx="4" fill="#2dd4bf"/>
+<text x="381.33884300668933" y="262" font-size="22" fill="#2dd4bf" font-weight="600">273.67 ms</text>
 <text x="54" y="369" font-size="25" fill="#f1f5f9" font-weight="400">Native Lean</text>
-<rect x="310" y="351" width="325.51" height="19" rx="4" fill="#91baff"/>
-<text x="649.5147820439489" y="369" font-size="22" fill="#91baff" font-weight="600">1,346.43 ms</text>
+<rect x="310" y="351" width="311.91" height="19" rx="4" fill="#91baff"/>
+<text x="635.9141326550048" y="369" font-size="22" fill="#91baff" font-weight="600">1,488.73 ms</text>
 <text x="54" y="476" font-size="25" fill="#f1f5f9" font-weight="400">Handwritten Haskell</text>
 <rect x="310" y="458" width="440.00" height="19" rx="4" fill="#91baff"/>
-<text x="764.0" y="476" font-size="22" fill="#91baff" font-weight="600">1,819.98 ms</text>
+<text x="764.0" y="476" font-size="22" fill="#91baff" font-weight="600">2,100.06 ms</text>
 <text x="955" y="256" font-size="25" fill="#f1f5f9" font-weight="400">Wenzel_16</text>
 <text x="1173" y="256" font-size="25" fill="#f1f5f9" font-weight="600">158 / 226</text>
 <rect x="955" y="278" width="422.00" height="19" rx="4" fill="#334155"/>
 <rect x="955" y="278" width="295.03" height="19" rx="4" fill="#2dd4bf"/>
 <text x="955" y="331" font-size="22" fill="#afbed3" font-weight="400">69.91% certified</text>
 <text x="955" y="394" font-size="25" fill="#f1f5f9" font-weight="400">All families</text>
-<text x="1173" y="394" font-size="25" fill="#f1f5f9" font-weight="600">804 / 1,658</text>
+<text x="1173" y="394" font-size="25" fill="#f1f5f9" font-weight="600">846 / 1,658</text>
 <rect x="955" y="416" width="422.00" height="19" rx="4" fill="#334155"/>
-<rect x="955" y="416" width="204.64" height="19" rx="4" fill="#2dd4bf"/>
-<text x="955" y="469" font-size="22" fill="#afbed3" font-weight="400">48.49% certified</text>
-<text x="54" y="566" font-size="23" fill="#2dd4bf" font-weight="400">Leanzempic range across seven serial rounds    239.20–407.14 ms    •    Eight workloads per round</text>
+<rect x="955" y="416" width="215.33" height="19" rx="4" fill="#2dd4bf"/>
+<text x="955" y="469" font-size="22" fill="#afbed3" font-weight="400">51.03% certified</text>
+<text x="54" y="566" font-size="23" fill="#2dd4bf" font-weight="400">Leanzempic range across seven serial rounds    248.03–348.36 ms    •    Eight workloads per round</text>
 <text x="54" y="605" font-size="23" fill="#afbed3" font-weight="400">Median of seven rounds after warmup. Timings exclude search, parsing and startup.</text>
 </svg>

@@ -13,20 +13,23 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 On all **1,658 TPDB standard string rewriting systems**, native Lean, Leanzempic and
 handwritten Haskell agreed with the independent reference. The checker certified
-**704 terminating systems and 100 nonterminating systems**. The other 854 remain undecided.
-The latest search added four Wenzel_16 certificates and one Zantema_04 certificate. Wenzel_16 coverage reached
-**158 of 226** and overall coverage reached **804 of 1,658 (48.49%)**.
+**733 terminating systems and 113 nonterminating systems**.
+Coverage reached **846 of 1,658 (51.03%)**, with 812 still undecided.
+
+The latest search added 27 certificates. A new Lean proof lets the checker
+combine two scoring machines. When the forward score ties, the reverse
+score must decrease. This certified 20 ICFP_2010 systems and one Zantema_04
+system. Deeper searches found six new nontermination loops.
 
 ![Single-threaded checking times and certificate coverage](bench/termination/benchmark.png)
 
 | Median time for eight workloads (ms) | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Serial, summed per-system times | 1,346.43 | 248.26 | 1,819.98 |
+| Serial, summed per-system times | 1,488.73 | 273.67 | 2,100.06 |
 
-On one Apple M3 thread, Leanzempic took **248.26 ms** at the median,
-with rounds ranging from 239.20 to 407.14 ms. Native Lean took
-5.42× as long and handwritten Haskell took 7.33× as long.
-All 804 certificates replayed individually on all three engines.
+On one Apple M3 thread, Leanzempic took **273.67 ms** at the median,
+with rounds ranging from 248.03 to 348.36 ms.
+All 846 certificates replayed individually on all three engines.
 
 The benchmark uses seven measured rounds after warmup. Timings exclude
 startup, input parsing and certificate discovery. Earlier four-worker

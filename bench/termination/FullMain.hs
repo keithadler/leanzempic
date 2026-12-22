@@ -138,6 +138,34 @@ atN ZC_StrW_endW _ = 0
 atN (ZC_StrW_sym x _) 0 = x
 atN (ZC_StrW_sym _ w) n = atN w (n-1)
 
+-- Check both neighbours of a redex. Exit states must match so that
+-- the unexamined context contributes the same continuation score.
+dual :: Natural -> ZT_Scorer -> ZT_Scorer -> ZT_SystemR -> Bool
+dual n f@(ZC_Scorer_mk m _ _ _ _ _) g@(ZC_Scorer_mk k _ _ _ _ _) = safe
+  where
+    scan (ZC_Scorer_mk bound _ _ edges costs _) = go 0
+      where
+        go !v !q [] = (q,v)
+        go !v !q (a:as) =
+          let i = q*(n+1) + a `mod` (n+1)
+          in go (v + atN costs i) (atN edges i `mod` (bound+1)) as
+    letters ZC_StrW_endW = []
+    letters (ZC_StrW_sym x xs) = x : letters xs
+    safe ZC_SystemR_done = True
+    safe (ZC_SystemR_add l r rs) =
+      let test a b =
+            let left = a : letters l ++ [b]
+                right = a : letters r ++ [b]
+                backward j = let (u,x) = scan g j (reverse left)
+                                 (v,y) = scan g j (reverse right)
+                             in u == v && x > y
+                ties = all backward [0..k]
+                forward i = let (u,x) = scan f i left
+                                (v,y) = scan f i right
+                            in u == v && (x > y || (x == y && ties))
+            in all forward [0..m]
+      in and [test a b | a <- [0..n], b <- [0..n]] && safe rs
+
 score :: Bool -> ZT_Scorer -> ZT_SystemR -> Bool
 score rev (ZC_Scorer_mk m n b edges costs gaps) rs = stable && safe rs
   where
@@ -207,6 +235,7 @@ replay rules (ZC_PlanW_block rev (ZC_BlockTable_mk m n edges costs scales)) = ch
                 (j,y,t) = run q 0 1 (orient r)
             in i==j && x>y && p>=t
       in all check [0..m] && checkRules rest
+replay rules (ZC_PlanW_dual n f g) = dual n f g rules
 replay rules (ZC_PlanW_state rev t) = score rev t rules
 replay rules (ZC_PlanW_graph rev t) =
   manual (if rev then backwards rules else rules) True (ZC_Candidates_more t ZC_Candidates_stop) == 1
@@ -281,6 +310,10 @@ readPlan s =
     flag:tokens | flag `elem` ["R","F"] -> ZC_PlanW_stage (flag=="R") (table tokens) next
     flag:tokens | flag `elem` ["C","B"] -> ZC_PlanW_cube (flag=="B") (cubeTable tokens) next
     flag:tokens | flag `elem` ["G","H"] && null more -> ZC_PlanW_graph (flag=="H") (table tokens)
+    ["D",n,m,e,c,k,h,d] | null more && all ((>0) . (read :: String -> Natural)) [n,m,k] ->
+      let machine size edges costs = ZC_Scorer_mk (read size-1) (read n-1) 0
+                                        (wordOf edges) (wordOf costs) ZC_StrW_endW
+      in ZC_PlanW_dual (read n-1) (machine m e c) (machine k h d)
     [flag,m,n,b,e,c,g] | flag `elem` ["S","T"] && null more ->
       ZC_PlanW_state (flag=="T") (ZC_Scorer_mk (read m-1) (read n-1) (read b-1)
                                    (wordOf e) (wordOf c) (wordOf g))

@@ -92,7 +92,28 @@ def main(path):
     # A changes the state. Evaluating the bare redex is not enough when
     # some suffix can cost more after a rewrite.
     unsafe = "S 2 2 1 0,1,0,1 2,1,9,0 0,0,0,0"
+    from supplement import compact, mirror, synthesize
+    redundant = "S 2 2 2 0,1,1,0 1,2,1,2 0,0,0,0"
+    if compact([(A+B,B+A)], redundant) != scalar:
+        raise ValueError("Equivalent states did not merge")
+    # Costs and transitions must accommodate both the growing and shrinking rules.
+    mixed = [(A+B+B,A), (A+A,B+B+B), (B+B+A,A+B+A)]
+    machine = synthesize(mixed, 2, 2, False)
+    if not machine or synthesize([(A,A)], 2, 1, False):
+        raise ValueError("Unexpected automaton synthesis result")
+    from dual import block_machine
+    dual = block_machine((0,1,2))
+    simple = (A+B+C+B, B+C+B+B+(A+B+C)*2)
+    missing_bonus = dual.rsplit(" ", 1)[0] + " " + ",".join(["0"]*12)
     scores = [
+        ([simple], dual, 1),
+        ([simple, (A+B+C+B, B+C+B+B+(A+B+C)*5)], dual, 1),
+        ([simple[::-1]], dual, 0),
+        ([simple], missing_bonus, 0),
+        ([simple, (B,B)], dual, 0),
+        ([(A,A+A)], dual, 0),
+        (mixed, machine, 1),
+        ([(A,A)], machine, 0),
         ([(A+B,B+A)], scalar, 1),
         ([(B+A,A+B)], scalar, 0),
         ([(B+A,A+B)], "T"+scalar[1:], 1),
@@ -151,7 +172,12 @@ def main(path):
         ([marked],"J 0",0),
         ([marked[::-1]],arc,0)])
     cycle = [(A,B),(B,A)]
+    trace = "0,1;2;;/0,1/2,0,1/"
+    if mirror(mirror(trace)) != trace:
+        raise ValueError("Trace reversal must be an involution")
     loops = [
+        ([(B+A,B+A+C)], mirror(trace), 1),
+        ([(B+A,C+B+A)], mirror(trace), 0),
         (cycle, "0;;;/0/1/;/1/0/", 1),
         (cycle, "0;;;/0/1/", 0),
         (cycle, "0;;", 0),
@@ -168,7 +194,7 @@ def main(path):
             raise ValueError("New oracle disagrees with fixture")
         for engine in ENGINES:
             run(engine,path/"cases",path/"props",method,answers)
-    print("78 hand-labeled checks passed for every implementation and oracle")
+    print("88 hand-labeled checks passed for every implementation and oracle")
 
 
 if __name__ == "__main__":

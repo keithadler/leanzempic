@@ -2,9 +2,176 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Single-threaded replay with composition and indexed record fields
+## 846 certified systems across 1,658 competition problems
 
 ![Single-threaded certificate checking](benchmark.png)
+
+Coverage passed 50% with 21 new termination proofs and six new loops.
+All 819 previous decisions were preserved. Each of seven measured rounds
+gave exactly 27 new acceptances. All three engines matched the independent
+reference and replayed all 846 witnesses individually against the original
+XML. Of the 1,658 systems, 733 terminate, 113 admit a loop and 812 remain
+undecided by this portfolio.
+
+| Family | Previous | Certified now | Systems |
+|---|---:|---:|---:|
+| ICFP_2010 | 375 | 395 | 595 |
+| Secret_07_SRS | 5 | 9 | 21 |
+| Waldmann_07_size12 | 74 | 76 | 346 |
+| Zantema_04 | 71 | 72 | 127 |
+
+### Two-direction scoring
+
+The new terminal stage `D n m e c k h d` supplies an alphabet size, then
+two machines with state counts `m` and `k`. Each machine has a row-major
+transition table and a nonnegative cost table, each written as a comma-separated
+list. The first machine reads forward and the second reads backward.
+The [proposal generator and Python reference](dual.py) try permutations
+of a block pattern. For example, nineteen systems have rules of the form
+`0121 → 1211(012)ᵏ` in indexed notation. The same pair of machines works
+for all nineteen, with every rule checked separately. A longer block also
+works on ICFP_2010/40093.xml.
+
+[Dual.sound](Full.lean) orders words by the pair of scores on a padded
+word. For each rule the checker adds every possible left and right neighbour
+and considers all starting states. The forward machine must exit in the same
+state on both sides and its score cannot increase. On a tie the reverse
+machine must also preserve its exit state and decrease strictly. Matching
+exit states ensure the rest of the context contributes equally in each
+required comparison. The proof lifts the comparison through arbitrary
+contexts and uses the well-founded lexicographic order on pairs of natural
+numbers. Padding handles rewrites at the ends of a word. The [handwritten
+Haskell checker](FullMain.hs) uses a separate list traversal.
+
+The [loop search](loops.cpp) stores queue indexes in a hash table and
+compares both words on collisions. Deeper bounded searches run in both
+directions. Every reverse trace is mirrored back before replay.
+
+### Serial checking times
+
+Apple M3, Lean 4.36.0 and GHC 9.14.1 with `-O2`. One warmup preceded
+seven measured rounds with rotating engine order. The combined row is
+the median of the round totals. Discovery, parsing and startup are excluded.
+Leanzempic ranged from 248.03 to 348.36 ms. This run includes new
+checker code and new inputs, so it cannot isolate compiler performance.
+
+| Median (ms) | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 91.89 | 22.06 | 195.36 |
+| Polynomial | 476.75 | 54.29 | 511.82 |
+| Triangular matrix | 208.97 | 54.78 | 425.47 |
+| Dependency pairs | 209.71 | 47.97 | 420.63 |
+| 2D plans | 46.97 | 15.07 | 96.57 |
+| Extended plans | 287.84 | 44.91 | 238.62 |
+| Targeted plans | 159.47 | 36.21 | 194.49 |
+| Loop checks | 6.63 | 0.38 | 1.05 |
+| Combined | 1,488.73 | 273.67 | 2,100.06 |
+
+### New certificates
+
+| TPDB system | Evidence |
+|---|---|
+| ICFP_2010/25731.xml | dual |
+| ICFP_2010/26069.xml | dual |
+| ICFP_2010/26103.xml | dual |
+| ICFP_2010/26123.xml | dual |
+| ICFP_2010/26130.xml | dual |
+| ICFP_2010/26186.xml | dual |
+| ICFP_2010/26226.xml | dual |
+| ICFP_2010/26291.xml | dual |
+| ICFP_2010/26683.xml | dual |
+| ICFP_2010/27030.xml | dual |
+| ICFP_2010/27131.xml | dual |
+| ICFP_2010/27134.xml | dual |
+| ICFP_2010/27213.xml | dual |
+| ICFP_2010/27235.xml | dual |
+| ICFP_2010/27280.xml | dual |
+| ICFP_2010/28293.xml | dual |
+| ICFP_2010/28464.xml | dual |
+| ICFP_2010/28643.xml | dual |
+| ICFP_2010/28838.xml | dual |
+| ICFP_2010/40093.xml | dual |
+| Secret_07_SRS/num-514.xml | loop |
+| Secret_07_SRS/num-515.xml | loop |
+| Secret_07_SRS/num-521.xml | loop |
+| Secret_07_SRS/num-527.xml | loop |
+| Waldmann_07_size12/size-12-alpha-3-num-338.xml | loop |
+| Waldmann_07_size12/size-12-alpha-3-num-90.xml | loop |
+| Zantema_04/z047.xml | dual |
+
+## 819 certified systems across 1,658 competition problems
+
+The search added **eight termination proofs and seven nontermination loops**.
+Coverage rose from 804 to 819 (49.40%). All 804 earlier decisions were
+preserved. The three implementations agreed with the independent reference
+in all seven rounds. Comparing the 92,848 masks with the preceding run
+showed exactly 15 new acceptances in each round. All 819 witnesses also
+passed individual replay against the original XML in every engine.
+
+| Family | Previous | Certified now | Systems |
+|---|---:|---:|---:|
+| Bouchare_06 | 11 | 14 | 18 |
+| ICFP_2010 | 374 | 375 | 595 |
+| Secret_05_SRS | 1 | 2 | 16 |
+| Secret_06_SRS | 2 | 4 | 39 |
+| Secret_07_SRS | 2 | 5 | 21 |
+| Trafo_06 | 9 | 10 | 33 |
+| Waldmann_07_size12 | 72 | 74 | 346 |
+| Zantema_04 | 69 | 71 | 127 |
+
+The [supplemental search](supplement.py) asks Z3 to choose transitions,
+costs and continuation bounds together for small automata. It also tries
+fixed memory and factor states. These approaches yielded seven proofs.
+State minimization reduced the four larger
+automata from 169 states in total to 94. The checker revalidated the new
+transition tables and continuation bounds. A second [matrix search](tune.cpp) with smaller coefficient bounds certified
+ICFP_2010/142150. The [loop search](loops.cpp) limits endpoint lengths to
+explore deeper derivations within a fixed queue. It can skip independent
+steps left of the previous edit and try reversed rules. Mirroring a trace
+reverses each word and swaps the contexts before exact replay. A failed
+search leaves the system undecided.
+
+### Single-threaded checking times
+
+Apple M3, Lean 4.36.0, GHC 9.14.1 with `-O2`. One warmup preceded seven
+rounds with rotating engine order. The combined row gives the median of
+the round totals. Timings exclude search, parsing and startup. Leanzempic
+ranged from 298.84 to 379.17 ms. The target and loop inputs changed
+since the previous run, so timing differences cannot isolate compiler effects.
+
+| Median (ms) | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 91.75 | 28.34 | 269.72 |
+| Polynomial | 487.15 | 70.23 | 573.89 |
+| Triangular matrix | 235.04 | 68.10 | 423.44 |
+| Dependency pairs | 228.55 | 59.31 | 539.78 |
+| 2D plans | 51.23 | 20.89 | 127.80 |
+| Extended plans | 298.08 | 49.73 | 274.88 |
+| Targeted plans | 140.75 | 21.53 | 170.08 |
+| Loop checks | 7.14 | 0.43 | 1.29 |
+| Combined | 1,535.00 | 314.48 | 2,240.07 |
+
+### New certificates
+
+| TPDB system | Evidence |
+|---|---|
+| Bouchare_06/05.xml | automaton |
+| Bouchare_06/11.xml | automaton |
+| Bouchare_06/12.xml | automaton |
+| ICFP_2010/142150.xml | matrix |
+| Secret_05_SRS/jambox4.xml | automaton |
+| Secret_06_SRS/1-matchbox.xml | loop |
+| Secret_06_SRS/2-matchbox.xml | automaton |
+| Secret_07_SRS/num-519.xml | loop |
+| Secret_07_SRS/num-525.xml | loop |
+| Secret_07_SRS/num-530.xml | loop |
+| Trafo_06/un04.xml | loop |
+| Waldmann_07_size12/size-12-alpha-3-num-47.xml | loop |
+| Waldmann_07_size12/size-12-alpha-3-num-7.xml | loop |
+| Zantema_04/z045.xml | automaton |
+| Zantema_04/z064.xml | automaton |
+
+## Single-threaded replay with composition and indexed record fields
 
 The median for Leanzempic was **248.26 ms**. 4 of seven rounds finished
 under 250 ms. We used the same checker, 1,658 systems and saved proposals

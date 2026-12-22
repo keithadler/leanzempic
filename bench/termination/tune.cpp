@@ -40,12 +40,13 @@ double loss(const Rules& rs, const Table& t, double cutoff) {
     return score;
 }
 
-int main(int argc, char**){
+int main(int argc, char** argv){
+    bool retry=argc>3 && std::string(argv[3])=="retry";
     bool deep=argc>1;
     bool focus=argc>2;
     int idx=0;
     for(std::string line;std::getline(std::cin,line);idx++) {
-        std::mt19937 gen(idx+(focus?77731:deep?10091:121));
+        std::mt19937 gen(idx+(retry?198247:focus?77731:deep?10091:121));
         std::istringstream text(line);
         Rules rs;
         int n=0,len=0;
@@ -64,8 +65,8 @@ int main(int argc, char**){
         bool solved=false,rev=false;
         Table t(n);
         // Bound the product exponent. Rounding is checked by independent exact replay.
-        for(int trial=0;trial<(focus?180:deep?60:36) && !solved;trial++) {
-            int bound=focus?1+trial%7:deep?1+trial%4:1+trial%6;
+        for(int trial=0;trial<(retry?100:focus?180:deep?60:36) && !solved;trial++) {
+            int bound=retry?1+trial%3:focus?1+trial%7:deep?1+trial%4:1+trial%6;
             if (focus && trial%5==0) {
                 rev=!rev;
                 for(auto &rule:rs) {
@@ -76,7 +77,7 @@ int main(int argc, char**){
             if(len*std::log2(dim*bound)>800) continue;
             for(auto& m:t) for(int i=0;i<dim*dim;i++) m[i]=i ? gen()%(bound+1) : 1+gen()%bound;
             double score=loss(rs,t,1e20);
-            int steps=(focus?420:deep?320:200)*n;
+            int steps=(retry?270:focus?420:deep?320:200)*n;
             for(int k=0;k<steps && score>0;k++) {
                 int j=gen()%n,i=gen()%(dim*dim);
                 double save=t[j][i];

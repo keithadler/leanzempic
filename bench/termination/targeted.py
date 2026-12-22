@@ -5,6 +5,7 @@ import time
 from plans import replay
 from automata import verify
 import block
+import dual
 from tpdb import DB
 
 TARGET = {"Gebhardt_06","Secret_05_SRS","Secret_06_SRS","Waldmann_06_SRS",
@@ -165,6 +166,8 @@ def assemble(out,systems,prior):
     refine_affine(out,pending,methods,proposals)
     from contextual import cascade
     cascade(out,systems,prior,methods,proposals)
+    from supplement import refine as supplement
+    supplement(out, systems, prior, methods, proposals, traces, [p.parent.name for p in paths], load("systems.txt"))
     for name,data in (("target",proposals),("loop",traces),("target_sources",methods)):
         (out/(name+".txt")).write_text("\n".join(data)+"\n")
     print(Counter(methods),flush=True)
@@ -175,6 +178,8 @@ def validate(path,systems,loop):
     for rs,line in zip(systems,path.read_text().splitlines(),strict=True):
         if loop:
             ok=loop_ok(rs,line)
+        elif line.startswith("D "):
+            ok=dual.verify(rs,line)
         elif line.startswith(("U ","V ")):
             ok=block.verify(rs,line)
         elif line.startswith(("S ","T ")):

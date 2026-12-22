@@ -1076,7 +1076,159 @@ theorem sound (ok : safe t rs = true) : WellFounded (StepW rs) := by
   exact fun h => drop ok h (Nat.succ_pos _)
 end Block
 
+-- A lexicographic pair of additive machines, reading in opposite directions.
+-- One symbol of padding on either end lets every step expose both neighbours.
+namespace Dual
+open Scoring Removal
+
+structure Result where
+  q : Nat
+  val : Nat
+
+def run (n : Nat) (t : Scorer) (q : Nat) : StrW → Result
+  | .endW => ⟨q,0⟩
+  | .sym a w =>
+    let k := q*(n+1) + a%(n+1)
+    let r := run n t (getN t.edges k % (t.states+1)) w
+    ⟨r.q,getN t.costs k + r.val⟩
+
+def last (w : StrW) (b : Nat) := appW w (.sym b .endW)
+def pad (a b : Nat) (w : StrW) := StrW.sym a (last w b)
+
+def check (n : Nat) (f g : Scorer) (l r : StrW) :=
+  let u := flipW l
+  let v := flipW r
+  allN (fun a => allN (fun b =>
+    allN (fun i =>
+      let x := run n f i (pad a b l)
+      let y := run n f i (pad a b r)
+      x.q == y.q && (decide (y.val < x.val) || (x.val == y.val &&
+        allN (fun j =>
+          let s := run n g j (pad b a u)
+          let t := run n g j (pad b a v)
+          s.q == t.q && decide (t.val < s.val)) (g.states+1)))) (f.states+1))
+    (n+1)) (n+1)
+
+def safe (n : Nat) (f g : Scorer) : SystemR → Bool
+  | .done => true
+  | .add l r rest => check n f g l r && safe n f g rest
+
+variable {n a b : Nat} {f g : Scorer} {l r : StrW} {rs : SystemR}
+
+def Dom (n : Nat) (f g : Scorer) (l r : StrW) : Prop :=
+  ∀ i j, i < f.states+1 → j < g.states+1 →
+    let x := run n f i l
+    let y := run n f i r
+    let u := run n g j (flipW l)
+    let v := run n g j (flipW r)
+    x.q = y.q ∧ (y.val < x.val ∨ (x.val = y.val ∧ u.q = v.q ∧ v.val < u.val))
+
+theorem snoc (n : Nat) (t : Scorer) (i : Nat) (w : StrW) (c : Nat) :
+    run n t i (last w c) =
+      let x := run n t i w
+      let k := x.q*(n+1)+c%(n+1)
+      Result.mk (getN t.edges k % (t.states+1)) (x.val + getN t.costs k) := by
+  induction w generalizing i with
+  | endW => simp [last,appW,run]
+  | sym a w ih =>
+    change run n t i (.sym a (last w c)) = _
+    simp only [run, ih, Nat.add_assoc]
+
+theorem flipLast (w : StrW) (c : Nat) : flipW (last w c) = .sym c (flipW w) := by
+  simp [last,flipApp,flipW,appW]
+
+theorem modPad (n : Nat) (t : Scorer) (i a b : Nat) (w : StrW) :
+    run n t i (pad (a%(n+1)) (b%(n+1)) w) = run n t i (pad a b w) := by
+  simp only [pad,run,snoc,Nat.mod_mod]
+
+theorem localDrop (ok : safe n f g rs = true) (mem : HasRule rs l r) (a b : Nat) :
+    Dom n f g (pad a b l) (pad a b r) := by
+  have h : check n f g l r = true := by
+    induction mem with
+    | here => exact (Bool.and_eq_true _ _ |>.mp ok).1
+    | later _ ih => exact ih (Bool.and_eq_true _ _ |>.mp ok).2
+  intro i j hi hj
+  unfold check at h
+  have ta := selectN (k := a%(n+1)) h (Nat.mod_lt _ (Nat.succ_pos _))
+  have tb := selectN (k := b%(n+1)) (n := n+1) ta (Nat.mod_lt _ (Nat.succ_pos _))
+  have t := selectN (n := f.states+1) tb hi
+  have fp (x : StrW) : flipW (pad a b x) = pad b a (flipW x) := by
+    simp only [pad,flipW,last,flipApp,appW]
+  simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,decide_eq_true_eq,modPad] at t
+  simp only [fp]
+  refine ⟨t.1, t.2.imp_right ?_⟩
+  intro u
+  have v := selectN u.2 hj
+  simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at v
+  exact ⟨u.1,v⟩
+
+theorem left (h : Dom n f g l r) (c : Nat) : Dom n f g (.sym c l) (.sym c r) := by
+  intro i j hi hj
+  have t := h (getN f.edges (i*(n+1)+c%(n+1)) % (f.states+1)) j
+    (Nat.mod_lt _ (Nat.succ_pos _)) hj
+  change _ ∧ (_ ∨ (_ ∧ (run n g j (last (flipW l) c)).q =
+    (run n g j (last (flipW r) c)).q ∧ (run n g j (last (flipW r) c)).val <
+    (run n g j (last (flipW l) c)).val))
+  dsimp only at t
+  simp only [run,snoc]
+  refine ⟨t.1, t.2.imp (Nat.add_lt_add_left · _) ?_⟩
+  rintro ⟨e,q,v⟩
+  simp only [e,q]
+  exact ⟨trivial,trivial,Nat.add_lt_add_right v _⟩
+
+theorem right (h : Dom n f g l r) (c : Nat) : Dom n f g (last l c) (last r c) := by
+  intro i j hi hj
+  have t := h i (getN g.edges (j*(n+1)+c%(n+1)) % (g.states+1)) hi
+    (Nat.mod_lt _ (Nat.succ_pos _))
+  dsimp only at t
+  simp only [snoc,flipLast,run,t.1]
+  refine ⟨trivial,t.2.imp (Nat.add_lt_add_right · _) ?_⟩
+  rintro ⟨e,q,v⟩
+  exact ⟨congrArg (· + _) e,q,Nat.add_lt_add_left v _⟩
+
+theorem suffix (h : Dom n f g l r) (s : StrW) :
+    Dom n f g (appW l s) (appW r s) := by
+  induction s generalizing l r with
+  | endW =>
+    have e (x : StrW) : appW x .endW = x := by
+      induction x with
+      | endW => rfl
+      | sym _ _ ih => simp only [appW,ih]
+    rw [e,e]
+    exact h
+  | sym a s ih =>
+    have t := ih (right h a)
+    simp only [last,assoc,appW] at t
+    exact t
+
+theorem step (ok : safe n f g rs = true) (h : StepW rs r l) (a b : Nat) :
+    Dom n f g (pad a b l) (pad a b r) := by
+  induction h generalizing a b with
+  | under _ ih => exact left (ih _ b) a
+  | @root l r s mem =>
+    cases s with
+    | endW =>
+      simpa only [pad,last,assoc,appW] using localDrop ok mem a b
+    | sym c w =>
+      have t := suffix (localDrop ok mem a c) (last w b)
+      simp only [pad,last,assoc,appW] at t ⊢
+      exact t
+
+theorem sound (ok : safe n f g rs = true) : WellFounded (StepW rs) := by
+  let rank := fun w => ((run n f 0 (pad 0 0 w)).val,(run n g 0 (flipW (pad 0 0 w))).val)
+  apply Subrelation.wf _ (InvImage.wf rank (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf)
+  intro u v h
+  have t := step ok h 0 0 0 0 (Nat.succ_pos _) (Nat.succ_pos _)
+  change Prod.Lex (· < ·) (· < ·) (rank u) (rank v)
+  unfold rank
+  rcases t.2 with lt | ⟨eq,_,lt⟩
+  · exact Prod.Lex.left _ _ lt
+  · rw [eq]
+    exact Prod.Lex.right _ lt
+end Dual
+
 inductive PlanW where
+  | dual (n : Nat) (f g : Scorer)
   | block (rev : Bool) (t : BlockTable)
   | arctic (t : StrW) (rest : PlanW)
   | state (rev : Bool) (t : Scorer)
@@ -1158,6 +1310,7 @@ def replayW (rs : SystemR) : PlanW → Bool
     match Three.reduceStage t sys with
     | .invalid => false
     | .valid tail => replayW tail rest
+  | .dual n f g => Dual.safe n f g rs
   | .block rev t => Block.safe t (if rev then flipR rs else rs)
   | .state rev t => Scoring.valid t (if rev then flipR rs else rs)
   | .graph rev t => accepts t true (if rev then flipR rs else rs)
@@ -1196,6 +1349,7 @@ theorem sound {p : PlanW} (ok : replayW rs p = true) : WellFounded (StepW rs) :=
       · exact unflip wf
     · simp only [replayW, Three.reduce_eq, good] at ok
       contradiction
+  | dual n f g => exact Dual.sound (n := n) (f := f) (g := g) ok
   | block rev t =>
     cases rev
     · exact Block.sound (t := t) ok
@@ -1340,7 +1494,13 @@ def readPlan (line : String) : IO PlanW := do
   if line == "-" then return plan
   for stage in (line.splitOn ";").reverse do
     let flag :: tokens := stage.splitOn " " | throw (IO.userError "bad stage")
-    if flag == "U" || flag == "V" then
+    if flag == "D" then
+      let .finish := plan | throw (IO.userError "dual must be last")
+      let [n,m,e,c,k,h,d] := tokens | throw (IO.userError "bad dual table")
+      let [some (n+1),some (m+1),some (k+1)] := [n,m,k].map String.toNat?
+        | throw (IO.userError "bad dimensions")
+      plan := .dual n ⟨m,n,0,← readW e,← readW c,.endW⟩ ⟨k,n,0,← readW h,← readW d,.endW⟩
+    else if flag == "U" || flag == "V" then
       let .finish := plan | throw (IO.userError "block must be last")
       let [m,n,e,c,f] := tokens | throw (IO.userError "bad block table")
       let [some (m+1),some (n+1)] := [m,n].map String.toNat?
