@@ -27,6 +27,11 @@ register_option zempic.typedArrays : Bool := {
   descr := "(leanzempic) store arrays of UInt8/16/32/64, Bool, Char, USize and Nat as unboxed buffers"
 }
 
+register_option zempic.packTables : Bool := {
+  defValue := false
+  descr := "(leanzempic) share packed columns of immutable indexed Nat records in exact code"
+}
+
 /-! ## Names -/
 
 /-- Haskell name of a compiled Lean function. -/
@@ -250,9 +255,23 @@ structure Hoist where
 /-- The suffix of the worker's name. -/
 def Hoist.suffix (h : Hoist) : String := if h.ro then "_hr" else "_h"
 
+/-- A concrete linked table whose elements are single-constructor Nat records.
+The original strict fields are retained. The extra fields are lazy and shared
+by all consumers of a given table, including repeated calls to exported roots. -/
+structure PackedTable where
+  empty : String
+  entry : String
+  record : String
+  rowTy : String
+  width : Nat
+  deriving Inhabited
+
 /-- Emitter state: variable names and types, join points, the queue of constants still to
 compile, and what is unsupported. -/
 structure St where
+  packTables : Bool := false
+  packed : Std.HashMap String PackedTable := {}
+  scans : Array (String × String × Nat) := #[]
   usesWordKernels : Bool := false
   /-- Haskell name of each variable. -/
   names : Std.HashMap FVarId String := {}
@@ -1638,6 +1657,7 @@ private structure SmallValue where
   deriving Inhabited
 
 private structure FoldPlan where
+  simplifyZero : Bool := false
   vars : Std.HashMap FVarId SmallValue := {}
   ops : Array String := #[]
   recResult : Option (Name × FVarId × FVarId × SmallValue) := none
@@ -1697,6 +1717,9 @@ private partial def planCall (n : Name) (args : Array (Arg .pure)) (st : FoldPla
   let some vs := foldArgs st args | return none
   if n == `Nat.add || n == `Nat.mul then
     let #[⟨none,#[x]⟩,⟨none,#[y]⟩] := vs | return none
+    if st.simplifyZero && (x == "0##" || y == "0##") then
+      let value := if n == `Nat.mul then "0##" else if x == "0##" then y else x
+      return some (st, scalar value)
     let z := s!"r{st.ops.size}#"
     let op := if n == `Nat.mul then s!"timesWord2# {x} {y} of \{ (# 0##, {z} #)"
               else s!"addWordC# {x} {y} of \{ (# {z}, 0# #)"
@@ -1725,6 +1748,63 @@ end
 private def wordTuple (xs : Array String) : String :=
   "(# " ++ ", ".intercalate xs.toList ++ " #)"
 
+/-- Store eight byte-sized rows, transposed into one word per field. The
+private representation is hidden behind the original constructor names.
+Packing is bounded and optional. Neither a failed guard nor a machine
+with narrow words may expose a truncated value. -/
+private def packedData (ty : String) (p : PackedTable) (memo : Option String) : String := Id.run do
+  let ids := List.range p.width
+  let join := fun xs => " ".intercalate xs
+  let fields := join (ids.map fun _ => "!Word")
+  let zeros := join (ids.map fun _ => "0##")
+  let boxed := join (ids.map fun i => s!"(W# a{i})")
+  let pats := join (ids.map fun i => s!"(NS f{i})")
+  let check := ids.foldl (fun prev i => s!"(or# {prev} f{i})") "0##"
+  let step := join (ids.map fun i => s!"(or# a{i} (uncheckedShiftL# f{i} sh))")
+  let acc := join (ids.map fun i => s!"a{i}")
+  let pred := memo.map (fun f => s!"(memo_{f} t)") |>.getD "False"
+  return s!"data {ty} = {p.empty} | Row_{ty} !{p.rowTy} !{ty} Pack_{ty} Bool\n" ++
+    s!"data Pack_{ty} = Miss_{ty} | Hit_{ty} {fields}\n" ++
+    s!"pattern {p.entry} :: {p.rowTy} -> {ty} -> {ty}\n" ++
+    s!"pattern {p.entry} x xs <- Row_{ty} x xs _ _ where\n" ++
+    s!"  {p.entry} x xs = let t = Row_{ty} x xs (pack_{ty} t) {pred} in t\n" ++
+    s!"\{-# COMPLETE {p.empty}, {p.entry} #-}\n" ++
+    s!"pack_{ty} :: {ty} -> Pack_{ty}\n" ++
+    s!"pack_{ty} t | finiteBitSize (0 :: Word) < 64 = Miss_{ty}\n" ++
+    s!"          | otherwise = go t 0# {zeros}\n" ++
+    s!"  where\n    go _ 64# {acc} = Hit_{ty} {boxed}\n" ++
+    s!"    go (Row_{ty} ({p.record} {pats}) xs _ _) sh {acc} = case ltWord# {check} 256## of\n" ++
+    s!"      1# -> go xs (sh +# 8#) {step}\n      _ -> Miss_{ty}\n" ++
+    s!"    go _ _ {join (ids.map fun _ => "_")} = Miss_{ty}\n"
+
+/-- Only cache predicates built from pure comparisons, pattern matching
+and self calls. No array, foreign or higher-order operations qualify. -/
+private partial def pureScan (self : Name) : Code .pure → Bool
+  | .return _ => true
+  | .cases cs => cs.alts.all fun alt => match alt with
+    | .alt _ _ k | .default k => pureScan self k
+  | .let d k =>
+    let ok := match d.value with
+      | .lit (.nat _) => true
+      | .const n _ _ => n == self || [`Nat.beq, `Nat.decEq, `Bool.true, `Bool.false].contains n
+      | _ => false
+    ok && pureScan self k
+  | _ => false
+
+private def registerPacked (table recName : Name) (entry : String) (width : Nat) :
+    EmitM (Option String) := do
+  unless (← get).packTables && width > 0 && width <= 8 do return none
+  let some (.inductInfo ti) := (← getEnv).find? table | return none
+  let some (.ctorInfo ci) := (← getEnv).find? recName | return none
+  let [empty,more] := ti.ctors | return none
+  unless ti.numParams == 0 && ci.numParams == 0 && ctorName more == entry &&
+      (← ctorFieldTys empty).isEmpty do return none
+  let ty := typeName table
+  let layout := {empty := ctorName empty, entry, record := ctorName recName,
+                 rowTy := typeName ci.induct, width : PackedTable}
+  modify fun s => {s with packed := s.packed.insert ty layout}
+  return some ty
+
 private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
     (ret : String) : EmitM (Option String) := do
   if (← get).fast then return none
@@ -1739,6 +1819,7 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
   let some helper ← monoDecl? getEntry | return none
   let .code lookupBody := helper.value | return none
   let some entry ← indexCtor? helper lookupBody | return none
+  let .cases tableCases := lookupBody | return none
   unless (← hsTyM w.type) == typeName cs.typeName &&
       (← declRetM helper) == typeName fields.typeName do return none
   let #[a,b] := helper.params | return none
@@ -1761,6 +1842,7 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
     pats := pats.push (if useCount p.fvarId combine == 0 then "_" else s!"(NS {x})")
   let some (plan,out) ← planFold combine st | return none
   unless plan.usedRec && out.ctor == v.ctor && out.fields.size == size do return none
+  let packed ← if size <= 4 then registerPacked tableCases.typeName record entry params.size else pure none
   -- For a scalar sum, associativity allows a strict tail loop. Carry or
   -- a large field still restarts from the original argument, not the suffix.
   if let some field := plan.addField then
@@ -1769,6 +1851,15 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
       -- Pull two invariant entries out of the loop. Beyond them, pass the
       -- remaining table and residual index to the unmodified lookup.
       if let some j := (Array.range params.size).find? (fun j => field == s!"f{j}#") then
+        if let some ty := packed then
+          let cols := " ".intercalate ((Array.replicate params.size "_").set! j "(W# bits)").toList
+          return some <| s!"case {ps[0]!} of\n" ++
+            s!"    Row_{ty} _ _ (Hit_{ty} {cols}) _ -> go bits {ps[1]!} {v.fields[0]!}\n" ++
+            s!"    _ -> {fail}\n  where\n    go _ {ctorName nil} acc = NS acc\n" ++
+            s!"    go bits ({ctorName cons} (NS i) rest) acc = case ltWord# i 8## of\n" ++
+            "      1# -> case addWordC# (and# (uncheckedShiftRL# bits (word2Int# i *# 8#)) 255##) acc of\n" ++
+            s!"        (# r, 0# #) -> go bits rest r\n        _ -> {fail}\n      _ -> {fail}\n" ++
+            s!"    go _ _ _ = {fail}"
         let pat := fun x =>
           let fields := (Array.replicate params.size "_").set! j s!"(NS {x})"
           s!"({ctorName record} {" ".intercalate fields.toList})"
@@ -1796,6 +1887,52 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
   let result := match v.ctor with | some n => ctorName n ++ " " ++ boxed | none => boxed
   let args := " ".intercalate ps.toList
   let slow := "big_" ++ fnName d.name
+  if let some ty := packed then
+    let used := (List.range params.size).filter (fun j => pats[j]! != "_")
+    let cols := " ".intercalate ((List.range params.size).map fun j =>
+        if used.contains j then s!"(W# col{j})" else "_")
+    let bindings := "; ".intercalate (used.map fun j =>
+        s!"f{j}# = and# (uncheckedShiftRL# col{j} (word2Int# ix *# 8#)) 255##")
+    let render := fun (expr : String) =>
+      s!"      let go {ctorName nil} = {ok v.fields}\n" ++
+      s!"          go ({ctorName cons} (NS ix) rest) = case ltWord# ix 8## of\n" ++
+      s!"            1# -> let \{ {bindings} } in\n              {expr.replace "\n" "\n      "}\n" ++
+      s!"            _ -> {bad}\n          go _ = {bad}\n" ++
+      s!"      in case go {ps[1]!} of \{ {ok recVars} -> {result}; _ -> {slow} {args} }\n"
+    -- A zero column can force an accumulator to stay zero throughout the
+    -- fold. Start with all zero initial fields and drop assumptions until
+    -- the step preserves every remaining one. Guard at the table boundary.
+    let mut branches := ""
+    if used.length <= 4 && size > 1 && plan.ops.size >= 6 then
+      let mut variants : List (Nat × String) := []
+      for i in used do
+        for j in used do
+          if j < i then continue
+          let mut zero := (Array.range size).filter (fun k => v.fields[k]! == "0##")
+          for _ in [:size+1] do
+            let mut spec := {st with simplifyZero := true}
+            for col in [i,j] do
+              spec := {spec with vars := spec.vars.insert params[col]!.fvarId (scalar "0##")}
+            let vars := recVars.mapIdx (fun k x => if zero.contains k then "0##" else x)
+            spec := {spec with recResult := some (d.name,t,tail.fvarId,{v with fields := vars})}
+            let some (sp,o) ← planFold combine spec | break
+            let keep := zero.filter fun k => o.fields[k]! == "0##"
+            if keep.size < zero.size then
+              zero := keep
+              continue
+            if zero.isEmpty || sp.ops.size + 3 > plan.ops.size then break
+            let mut body := ok o.fields
+            for op in sp.ops.reverse do
+              let test := if op == "recurse" then s!"go rest of \{ {ok recVars}" else op
+              body := s!"case {test} ->\n        {body}; _ -> {bad} }"
+            let guard := if i == j then s!"col{i}" else s!"(or# col{i} col{j})"
+            let code := s!"      | isTrue# (eqWord# {guard} 0##) ->\n" ++ render body
+            variants := (sp.ops.size,code) :: variants
+            break
+      branches := String.join (((variants.mergeSort fun a b => a.1 <= b.1).take 3).map Prod.snd)
+    let defaultCase := if branches.isEmpty then " ->\n" else "\n" ++ branches ++ "      | otherwise ->\n"
+    return some <| s!"case {ps[0]!} of\n    Row_{ty} _ _ (Hit_{ty} {cols}) _" ++
+      defaultCase ++ render expr ++ s!"    _ -> {slow} {args}"
   return some <| s!"case go {ps[1]!} of \{ {ok recVars} -> {result}; _ -> {slow} {args} }\n" ++
     s!"  where\n    go {ctorName nil} = {ok v.fields}\n" ++
     s!"    go ({ctorName cons} key rest) = case {fnName getEntry} {ps[0]!} key of \{\n" ++
@@ -2005,6 +2142,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
   let act : EmitM Output := do
     for r in roots do request r
     let mut hs : Array String := #[]
+    let mut api : Array String := #[]
     let mut core : Array String := #[]
     let mut i := 0
     let mut vi := 0
@@ -2015,8 +2153,18 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
         match ← monoDecl? n with
         | some d =>
           modify fun st => { st with cur := n }
-          hs := hs.push (← hsDecl d)
-          if batch && roots.contains n then hs := hs.push (← batchDecl d)
+          if (← get).packTables && d.params.size == 1 && (← declRetM d) == "Bool" then
+            if let .code body := d.value then
+              if pureScan n body then
+                let ty ← hsTyM d.params[0]!.type
+                modify fun st => {st with scans := st.scans.push (ty, fnName n, hs.size)}
+          let text ← hsDecl d
+          if !text.isEmpty then api := api.push (fnName n)
+          hs := hs.push text
+          if batch && roots.contains n then
+            let wrapper ← batchDecl d
+            if !wrapper.isEmpty then api := api.push ("batch_" ++ fnName n)
+            hs := hs.push wrapper
           core := core.push (← coreDecl d)
         | none => unsupported s!"constant {n}"
       else
@@ -2029,7 +2177,21 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let mut datas : Array String := #[]
     let mut j := 0
     while j < (← get).types.size do
-      datas := datas.push (← dataDecl (← get).types[j]!)
+      let name := (← get).types[j]!
+      let ty := typeName name
+      let ordinary ← dataDecl name
+      if let some layout := (← get).packed[ty]? then
+        let scan := (← get).scans.find? (fun (t,_,_) => t == ty)
+        if let some (_,f,idx) := scan then
+          let original := hs[idx]!
+          hs := hs.set! idx (s!"{f} :: {ty} -> Bool\n{f} (Row_{ty} _ _ _ cached) = cached\n" ++
+            s!"{f} t = memo_{f} t\nmemo_{f} t = local t\n  where\n    local = {f}\n    " ++
+            original.replace "\n" "\n    ")
+        datas := datas.push (packedData ty layout (scan.map (fun (_,f,_) => f)))
+        api := api.push s!"{ty}({layout.empty}, {layout.entry})"
+      else
+        datas := datas.push ordinary
+        if !ordinary.isEmpty then api := api.push s!"{ty}(..)"
       j := j + 1
     let bad := (← get).unsupported
     unless bad.isEmpty do
@@ -2049,6 +2211,11 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
     let extensions := if kernels then ["{-# LANGUAGE MagicHash, UnboxedTuples #-}"] else []
     let imports := if kernels then ["import GHC.Exts (timesWord2#, addWordC#, minusWord#)", "import GHC.Num.Natural (Natural(NS))"] else []
     let imports := if batch then imports ++ ["import qualified Zempic.Batch as Batch"] else imports
+    let packed := !(← get).packed.isEmpty
+    let extensions := if packed then extensions ++ ["{-# LANGUAGE PatternSynonyms #-}"] else extensions
+    let imports := if packed then imports ++ ["import Data.Bits (finiteBitSize)",
+      "import GHC.Exts (Word(W#), isTrue#, eqWord#, ltWord#, or#, and#, uncheckedShiftL#, uncheckedShiftRL#, word2Int#, (*#), (+#))"] else imports
+    let exports := if packed then " (" ++ ", ".intercalate api.toList ++ ")" else ""
     let header := "\n".intercalate (extensions ++ [
       "{-# LANGUAGE BangPatterns, ScopedTypeVariables, KindSignatures #-}",
       "{-# OPTIONS_GHC -Wno-unused-matches -Wno-unused-imports #-}",
@@ -2056,7 +2223,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
       -- casts (found by -dcore-lint; the compiler then panics in StgToCmm). It costs nothing measurable here.
       "{-# OPTIONS_GHC -fno-float-in #-}"] ++ cbvFlag ++ ownFlags ++ [
       "-- Generated by leanzempic. Do not edit.",
-      s!"module {modName} where", ""] ++ imports ++ [
+      s!"module {modName}{exports} where", ""] ++ imports ++ [
       "import Zempic.Runtime", s!"import {natMod}", "import Zempic.List", "import Zempic.UInt", "import Zempic.Prims",
       "import Data.Word (Word8, Word16, Word32, Word64)", "import Data.Kind (Type)",
       "import Zempic.Arr (HB, aHoist8, aHoist16, aHoist32, aHoist64, aHoistW, aHoistBool)", "", ""])
@@ -2069,7 +2236,7 @@ def emitModule (modName : String) (roots : Array Name) (natMod : String := "Zemp
              fusible }
   let own := zempic.own.get (← getOptions)
   let (destr, shares) ← if own then Own.analyze roots else pure ({}, {})
-  act.run' { fast, destr, shares, unrollMax := zempic.unroll.get (← getOptions),
+  act.run' { fast, destr, shares, packTables := !fast && zempic.packTables.get (← getOptions), unrollMax := zempic.unroll.get (← getOptions),
              typedArrays := zempic.typedArrays.get (← getOptions) }
 
 /-! ## Core-plugin input (spike): LCNF as an s-expression

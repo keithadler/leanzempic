@@ -1316,6 +1316,7 @@ theorem sound {cert : LoopW} (ok : check rs cert = true) : ¬WellFounded (StepW 
     exact all (wrap .endW .endW start) _ .refl .endW .endW rfl
 end Loops
 
+set_option zempic.packTables true in
 #zempic accepts searchC replayW Loops.check to "build/termination/FullCheck.hs" mode batch
 
 def nums (s : String) : IO (List Nat) := do

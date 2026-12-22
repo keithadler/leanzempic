@@ -1,28 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="650" font-family="Helvetica Neue,Arial,sans-serif">
 <rect width="1440" height="650" fill="#0f172a"/>
-<text x="54" y="69" font-size="43" fill="#f1f5f9" font-weight="700">Termination certificate checking</text>
+<text x="54" y="69" font-size="43" fill="#f1f5f9" font-weight="700">Serial termination certificate checking</text>
 <text x="54" y="111" font-size="25" fill="#afbed3" font-weight="400">1,658 TPDB string rewriting systems   /   Lean 4.36.0   /   GHC 9.14.1   /   Apple M3</text>
 <text x="54" y="178" font-size="27" fill="#f1f5f9" font-weight="600">Median checking time</text>
-<rect x="373" y="160" width="27.00" height="19" rx="4" fill="#91baff"/>
-<text x="412" y="178" font-size="23" fill="#91baff" font-weight="400">Serial</text>
-<rect x="513" y="160" width="27.00" height="19" rx="4" fill="#2dd4bf"/>
-<text x="551" y="178" font-size="23" fill="#2dd4bf" font-weight="400">Batch · 4 workers</text>
 <text x="955" y="178" font-size="27" fill="#f1f5f9" font-weight="600">Certificate coverage</text>
 <text x="54" y="262" font-size="25" fill="#f1f5f9" font-weight="400">Leanzempic</text>
-<rect x="310" y="231" width="130.94" height="19" rx="4" fill="#91baff"/>
-<text x="454.9428650373887" y="249" font-size="22" fill="#91baff" font-weight="600">547.1 ms</text>
-<rect x="310" y="263" width="47.06" height="19" rx="4" fill="#2dd4bf"/>
-<text x="371.05940199855974" y="281" font-size="22" fill="#2dd4bf" font-weight="600">196.6 ms</text>
+<rect x="310" y="244" width="111.59" height="19" rx="4" fill="#2dd4bf"/>
+<text x="435.5864306370874" y="262" font-size="22" fill="#2dd4bf" font-weight="600">621.93 ms</text>
 <text x="54" y="369" font-size="25" fill="#f1f5f9" font-weight="400">Native Lean</text>
-<rect x="310" y="338" width="354.91" height="19" rx="4" fill="#91baff"/>
-<text x="678.9111032328107" y="356" font-size="22" fill="#91baff" font-weight="600">1,483.0 ms</text>
-<rect x="310" y="370" width="179.02" height="19" rx="4" fill="#2dd4bf"/>
-<text x="503.01523887640303" y="388" font-size="22" fill="#2dd4bf" font-weight="600">748.0 ms</text>
+<rect x="310" y="351" width="370.96" height="19" rx="4" fill="#91baff"/>
+<text x="694.9583242671922" y="369" font-size="22" fill="#91baff" font-weight="600">2,067.54 ms</text>
 <text x="54" y="476" font-size="25" fill="#f1f5f9" font-weight="400">Handwritten Haskell</text>
-<rect x="310" y="445" width="440.00" height="19" rx="4" fill="#91baff"/>
-<text x="764.0" y="463" font-size="22" fill="#91baff" font-weight="600">1,838.5 ms</text>
-<rect x="310" y="477" width="146.48" height="19" rx="4" fill="#2dd4bf"/>
-<text x="470.48159066729613" y="495" font-size="22" fill="#2dd4bf" font-weight="600">612.1 ms</text>
+<rect x="310" y="458" width="440.00" height="19" rx="4" fill="#91baff"/>
+<text x="764.0" y="476" font-size="22" fill="#91baff" font-weight="600">2,452.35 ms</text>
 <text x="955" y="256" font-size="25" fill="#f1f5f9" font-weight="400">Wenzel_16</text>
 <text x="1173" y="256" font-size="25" fill="#f1f5f9" font-weight="600">158 / 226</text>
 <rect x="955" y="278" width="422.00" height="19" rx="4" fill="#334155"/>
@@ -33,6 +23,6 @@
 <rect x="955" y="416" width="422.00" height="19" rx="4" fill="#334155"/>
 <rect x="955" y="416" width="204.64" height="19" rx="4" fill="#2dd4bf"/>
 <text x="955" y="469" font-size="22" fill="#afbed3" font-weight="400">48.49% certified</text>
-<text x="54" y="566" font-size="23" fill="#afbed3" font-weight="400">Serial sums per-system times. Batch measures wall time for parallel checking, including task scheduling.</text>
-<text x="54" y="605" font-size="23" fill="#afbed3" font-weight="400">Seven rounds after warmup across eight workloads. Timings exclude search, parsing and startup.</text>
+<text x="54" y="566" font-size="23" fill="#2dd4bf" font-weight="400">Separate paired run   /   Leanzempic with packing off: 521.41 ms    •    packing on: 402.88 ms</text>
+<text x="54" y="605" font-size="23" fill="#afbed3" font-weight="400">Median of seven rounds after warmup. Timings exclude search, parsing and startup.</text>
 </svg>

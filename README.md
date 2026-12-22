@@ -17,17 +17,20 @@ handwritten Haskell agreed with the independent reference. The checker certified
 The latest search added four Wenzel_16 certificates and one Zantema_04 certificate. Wenzel_16 coverage reached
 **158 of 226** and overall coverage reached **804 of 1,658 (48.49%)**.
 
-![Serial and four-worker checking times and coverage](bench/termination/benchmark.png)
+![Single-threaded checking times and certificate coverage](bench/termination/benchmark.png)
 
 | Median time for eight workloads (ms) | Native Lean | Leanzempic | Handwritten Haskell |
 |---|---:|---:|---:|
-| Serial, summed per-system times | 1,482.98 | 547.14 | 1,838.52 |
-| Batch, four workers, elapsed time | 748.01 | 196.64 | 612.07 |
+| Serial, summed per-system times | 2,067.54 | 621.93 | 2,452.35 |
 
-On Apple M3, Leanzempic’s new [batch mode](#ordered-batch-calls) checked
-independent systems in parallel. Both rows use the same candidates and
-seven measured rounds after warmup. Batch timing includes scheduling and
-joining results. Both exclude startup, parsing and certificate discovery.
+In a separate comparison on the same Apple M3, switching on packed tables
+reduced Leanzempic’s median from **521.41 to 402.88 ms** (22.7%).
+The three-engine run above varied more, from 412.13 to 1,006.14 ms for
+Leanzempic, with a higher median than the prior 547.14 ms.
+
+The benchmark uses seven measured rounds after warmup. Timings exclude
+startup, input parsing and certificate discovery. Earlier four-worker
+results are separate in the benchmark history.
 [Check the proofs, per-workload results and reproduction steps](bench/termination/FULL.md).
 
 ### Compiler benchmarks
@@ -296,6 +299,7 @@ Lean options (set with `set_option` at the top of a file):
 | Option | Default | Effect |
 |---|---|---|
 | `zempic.fuse` | `false` | rewrite ordinary list code into fusible combinators ([below](#list-fusion)) |
+| `zempic.packTables` | `false` | share compact columns for repeated indexed folds over immutable Nat records |
 | `zempic.own` | `true` | update arrays in place where the ownership analysis proves it safe |
 
 If something in the reachable code is unsupported, `#zempic` fails with a list of every unsupported
@@ -356,6 +360,25 @@ indices zero through two directly, then resumes the original recurrence with
 the residual index. [Regression cases](tests/WordKernels.lean) exercise these
 paths against [independent Haskell arithmetic](tests/WordKernelsMain.hs).
 These compiler transformations are tested, without a formal equivalence proof.
+
+### Packed lookup tables
+
+Place `set_option zempic.packTables true in` immediately before `#zempic`
+to enable this optimization in the exact emitter. The compiler recognizes
+indexed folds over a concrete chain of records with up to eight Nat fields.
+It keeps the original rows and lazily packs the first eight into one
+64-bit word per column when every field fits in a byte. Packing happens
+on demand and is shared across uses of the same table. Short tables,
+large fields, keys outside 0–7 and arithmetic overflow take an exact path.
+Only selected scalar and small record folds use the packed representation.
+
+For an eligible recursive fold, the compiler can also check a column for
+zero once and skip operations that stay zero throughout the fold. It may
+cache one pure Boolean scan of the entire table, including any unpacked tail.
+The generated module exports the original constructors via pattern synonyms
+and hides the internal cache. This trades memory for repeated lookup speed.
+It is tested against independent arithmetic, without a formal compiler proof.
+See [the termination benchmark](bench/termination/FULL.md) for measurements.
 
 ## How Lean types map to Haskell
 

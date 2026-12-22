@@ -11,6 +11,9 @@ mkdir -p build/o
 ghc_() { (cd "$1" && ghc -O2 -i../runtime -i../build -outputdir ../build/o -o ../build/$2 $3 +RTS -M6g -RTS >/dev/null); }
 
 lake env lean tests/WordKernels.lean
+grep -q 'isTrue# (eqWord#' build/WordKernels.hs
+grep -q 'Hit_ZT_EnvK' build/WordKernels.hs
+grep -q 'memo_z_allZeroK' build/WordKernels.hs
 grep -q 'big_z_foldK ::' build/WordKernels.hs
 grep -q 'big_z_addK ::' build/WordKernels.hs
 grep -q 'INLINE z_atK' build/WordKernels.hs

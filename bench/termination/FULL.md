@@ -2,14 +2,86 @@
 
 [Lean checker and proof](Full.lean) · [Handwritten Haskell](FullMain.hs) · [Benchmark and reference](full.py)
 
-## Serial checking and parallel throughput
+## Single-threaded replay with packed tables
+
+The generated Haskell took **621.93 ms** at the median on Apple M3.
+The checker logic and candidate files are unchanged from `2410431`.
+The Lean file enables `zempic.packTables` only at extraction. No engine
+used parallel batches. Previous serial medians of 547.14 and 479.87 ms
+are historical measurements, so differences include machine variability.
+
+![Single-threaded certificate checking](benchmark.png)
+
+[The compiler](../../Zempic/Emit.lean) packs small table columns lazily
+and reuses a pure table predicate. On eligible folds it specializes up to
+three zero-column cases. An accumulator can be treated as zero only if
+it starts at zero and the recurrence preserves that property under the
+guard. The compiler iteratively removes assumptions that fail this test.
+A large key, an unsupported table or arithmetic overflow uses exact arithmetic.
+The costs of creating and using these caches on first demand are included.
+
+### Median checking times in milliseconds
+
+| Workload | Native Lean | Leanzempic | Handwritten Haskell |
+|---|---:|---:|---:|
+| Additive | 123.94 | 36.57 | 247.28 |
+| Polynomial | 631.05 | 84.36 | 573.54 |
+| Triangular matrix | 282.96 | 70.92 | 454.75 |
+| Dependency pairs | 293.24 | 123.03 | 513.53 |
+| 2D plans | 66.89 | 53.50 | 106.89 |
+| Extended plans | 398.38 | 110.26 | 308.63 |
+| Targeted plans | 178.55 | 78.36 | 129.52 |
+| Loop checks | 9.20 | 0.45 | 1.51 |
+| Combined | 2,067.54 | 621.93 | 2,452.35 |
+
+| Engine | Minimum round (ms) | Maximum round (ms) |
+|---|---:|---:|
+| Native Lean | 1,736.44 | 3,240.66 |
+| Leanzempic | 412.13 | 1,006.14 |
+| Handwritten Haskell | 2,092.68 | 3,459.60 |
+
+Lean 4.36.0 and GHC 9.14.1 with `-O2`. Each measured round sums
+per-system checking times across 1,658 problems and eight workloads.
+The combined row is the median of seven such totals after one warmup.
+Engine order rotates. Discovery, parsing, printing and startup are excluded.
+
+All implementations matched the reference. All 92,848 masks were identical
+to the previous run and all 804 witnesses replayed individually on all three
+engines. The compiler tests cover short tables, every byte lane, columns
+that exceed a byte, keys beyond the cache, large natural numbers, index
+fallback and predicates that need entries beyond the packed prefix.
+
+### Paired compiler comparison
+
+The three-engine run showed substantial variation across all engines. To
+isolate the compiler change, [compare_tables.py](compare_tables.py) rebuilt
+the same source with packing disabled. Its generated Haskell matched the
+previous version byte for byte. Each workload ran consecutively on both
+binaries, alternating their order by workload and round. All 1,658 masks
+per workload matched the reference on both builds.
+
+After one warmup, the packed implementation won all seven round totals.
+The median fell **22.7%**, from 521.41 to 402.88 ms. The 2D, extended and
+targeted plan medians increased. Neither run reached 250 ms serially.
+
+| Workload (ms) | Packing off | Packing on |
+|---|---:|---:|
+| Additive | 65.09 | 28.98 |
+| Polynomial | 104.41 | 69.11 |
+| Triangular matrix | 68.47 | 55.30 |
+| Dependency pairs | 129.66 | 87.25 |
+| 2D plans | 25.43 | 25.85 |
+| Extended plans | 53.65 | 56.89 |
+| Targeted plans | 52.54 | 54.75 |
+| Loop checks | 0.29 | 0.28 |
+| Combined | 521.41 | 402.88 |
+
+## Earlier serial checking and parallel throughput
 
 On Apple M3, the generated Haskell took **547.14 ms serially**
 and **196.64 ms in batch mode**. The batch result measures
 wall time for many independent calls. A single call still runs sequentially.
 The prior serial median of 479.87 ms appears below for historical context.
-
-![Serial and batch measurements](benchmark.png)
 
 The checker definitions, candidates and exact arithmetic are unchanged.
 All three engines matched every reference mask across all 1,658 systems
@@ -621,6 +693,9 @@ python3 -B bench/termination/full.py --replay
 python3 -B bench/termination/witnesses.py
 python3 -B bench/termination/summarize.py
 python3 -B bench/termination/report.py
+# Optional paired compiler comparison (writes table_comparison.csv)
+python3 -B bench/termination/compare_tables.py
+# Optional separate throughput run
 python3 -B bench/termination/batch.py
 # Optional README graphic (requires rsvg-convert)
 python3 -B bench/termination/chart.py
