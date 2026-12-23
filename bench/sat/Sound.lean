@@ -30,8 +30,17 @@ theorem resGood (a : Nat → Bool) (c d : Clause) (p : Lit)
       rw [h.1,h.2] at el
       rw [e,el] at er
       simp [← er]
-    exact ⟨r,by simp [resolve,memUnique,hr,hn],er⟩
-  · exact ⟨l,by simp [resolve,memUnique,hl,h],el⟩
+    refine ⟨r, ?_, er⟩
+    let left := c.filter fun l => !same l p
+    by_cases he : left.any (same r) = true
+    · obtain ⟨x,hx,eq⟩ := List.any_eq_true.mp he
+      have ex : r = x := by cases x; cases r; simp [same] at eq; simp [eq]
+      exact List.mem_append_left _ (ex.symm ▸ hx : r ∈ left)
+    · have hf : left.any (same r) = false := by cases heq : left.any (same r) <;> simp_all
+      refine List.mem_append_right _ (List.mem_filter.mpr ⟨hr,?_⟩)
+      change (!same r (neg p) && !left.any (same r)) = true
+      rw [hn,hf]; rfl
+  · exact ⟨l,by simp [resolve,hl,h],el⟩
 
 theorem getGood (a : Nat → Bool) (db : Array Clause)
     (ok : ∀ c ∈ db, Good a c) (i : Nat) : Good a (lookup db i) := by
@@ -44,15 +53,18 @@ theorem getGood (a : Nat → Bool) (db : Array Clause)
 
 theorem replaySound (a : Nat → Bool) (db : Array Clause) (steps : List Step)
     (i : Nat) (ok : ∀ c ∈ db, Good a c) : replay db steps i = false := by
+  unfold replay
   induction steps generalizing db with
   | nil =>
     have h := getGood a db ok i
-    rw [replay]
+    rw [replaySteps]
+    dsimp only
     cases e : lookup db i with
     | nil => simp [e,Good] at h
     | cons => rfl
   | cons s ss ih =>
-    rw [replay]
+    rw [replaySteps]
+    dsimp only
     apply ih
     intro c hc
     rcases Array.mem_push.mp hc with h | h
@@ -91,9 +103,7 @@ theorem loopSound (f : CNF) (s : StateC) (n : Nat) : SoundC f (cdLoop f s n) := 
     · simp only
       split
       · apply validSound
-      · split
-        · simp [SoundC]
-        · apply ih
+      · apply ih
     · split
       · apply ih
       · split
@@ -349,9 +359,7 @@ private def jumpTest : Bool :=
   let f : CNF := [[⟨1,false⟩,⟨3,false⟩,⟨4,true⟩],[⟨1,false⟩,⟨3,false⟩,⟨4,false⟩]]
   let s : StateC := ⟨f.toArray,Array.replicate 10 [],#[0,3,5,7,9],
     [⟨⟨4,true⟩,3,1⟩,⟨⟨3,true⟩,3,0⟩,⟨⟨2,true⟩,2,0⟩,⟨⟨1,true⟩,1,0⟩],[],3,2,[],#[0,1,2,3,3],⟨[],0,0,0⟩,Array.replicate 5 0,f,[],[],0⟩
-  let (t,i) := analyze s 1 s.trail
-  let c := t.db[i]!
-  let ds := t.trail.filter fun e => e.why == 0 && c.any (same (neg e.lit))
+  let (t,_,ds) := findCut s 1
   let u := undoC 1 t t.trail
   ds.map Entry.level == [3,1] && u.vals == #[0,3,0,0,0] && t.proofLog.length == 1
 #guard jumpTest
@@ -362,14 +370,14 @@ private def uipTest : Bool :=
   let f : CNF := [[⟨3,false⟩,⟨4,true⟩],[⟨3,false⟩,⟨4,false⟩],[⟨2,false⟩,⟨3,true⟩]]
   let s : StateC := ⟨f.toArray,Array.replicate 10 [],#[0,0,5,7,9],
     [⟨⟨4,true⟩,1,1⟩,⟨⟨3,true⟩,1,3⟩,⟨⟨2,true⟩,1,0⟩],[],1,2,[],#[0,0,1,1,1],⟨[],0,0,0⟩,Array.replicate 5 0,f,[],[],0⟩
-  let (t,i) := analyze s 1 s.trail
-  match t.db[i]! with
+  let (t,_,ds) := findCut s 1
+  match ds.map (fun e => neg e.lit) with
   | [l] => same l ⟨3,false⟩ && t.proofLog.length == 1
   | _ => false
 #guard uipTest
 
 private def heuristicTest : Bool :=
-  let h := updateH ⟨[(⟨1,true⟩,1000)],512,256,31⟩ [⟨2,false⟩] 2
+  let h := updateH ⟨[(⟨1,true⟩,1000)],512,256,31⟩ [⟨2,false⟩] 2 3
   let s : StateC := ⟨#[],Array.replicate 6 [],#[0,0,0],[],[],0,0,[],#[0,0,0],h,#[0,0,0],[],[],[],0⟩
   h.scores.map Prod.snd == [1024,950] &&
     (branchC s).any (fun p => same ⟨2,false⟩ p.1) &&
@@ -420,3 +428,16 @@ private def packingTest : Bool :=
     !(countCheck 12 (rows ++ bans.drop 1)) &&
     !(countCheck 3 [dup,dup,dup,dup])
 #guard packingTest
+
+-- Decay can tie old scores. Bumped variables should break ties in
+-- reverse clause order while the remaining variables preserve rank.
+private def rankTest : Bool :=
+  let old := [(Lit.mk 1 true,2000),(Lit.mk 2 false,1000),(Lit.mk 3 false,1000),
+              (Lit.mk 4 true,100),(Lit.mk 5 true,1)]
+  let ranked := rankedUpdate 6 old [⟨2,true⟩,⟨3,true⟩]
+  ranked.map (fun p => (p.1.v,p.2)) == [(3,1974),(2,1974),(1,1900),(4,95)]
+#guard rankTest
+
+-- Resolution must retain a pivot reintroduced by a tautological
+-- second parent, and cannot refute a satisfiable pair of clauses.
+#guard !replay #[[⟨1,true⟩],[⟨1,false⟩,⟨1,true⟩]] [⟨0,1,⟨1,true⟩⟩] 2

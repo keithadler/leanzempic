@@ -19,7 +19,7 @@ if __name__ == '__main__':
             path=d/name
             assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
             es=list(commands)
-            for e in es[i%4:]+es[:i%4]:
+            for e in es[i%len(es):]+es[:i%len(es)]:
                 result=attempt(e,path)
                 out.writerow([name,digest,*result])
                 assert result[1] in ('UNSAT','timeout'),(name,result)

@@ -7,7 +7,7 @@ import sys
 
 rows = defaultdict(dict)
 identity = {}
-engines = ['Lean','Leanzempic','Haskell','MiniSat']
+engines = ['Lean','Leanzempic','Haskell','MiniSat','CaDiCaL','Kissat']
 decided = {'SAT','UNSAT'}
 with Path(sys.argv[1] if len(sys.argv)>1 else 'build/sat/full.csv').open() as f:
     for r in csv.DictReader(f):
@@ -23,7 +23,7 @@ for name,group in rows.items():
     assert set(group)==set(engines)
     answers=[r['answer'] for r in group.values() if r['answer'] in decided]
     assert len(set(answers))<=1,name
-    if len(answers)==4:
+    if len(answers)==len(engines):
         common.append(group)
 print('Shared solves:',len(common))
 print('| Engine | SAT | UNSAT | Solved | Timeout | Unknown | Error | Shared median (ms) |')

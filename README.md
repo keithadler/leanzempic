@@ -11,14 +11,14 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 ### Verified SAT solving on industrial problems
 
-Leanzempic solved **128 of 183** SAT Competition 2002 industrial problems,
-up from 113. A verified counting check proved all 15 `homer` formulas
-unsatisfiable. Native Lean solved 119, handwritten Haskell 120 and MiniSat 121.
+Leanzempic solved **135 of 183** SAT Competition 2002 industrial problems.
+Native Lean solved 120, handwritten Haskell 121, MiniSat 118, CaDiCaL 132
+and Kissat 142. All overlapping verdicts agreed.
 
 ![Industrial SAT problems solved in the current and previous runs](bench/sat/coverage.svg)
 
-Each input ran once per solver, with four concurrent processes and a one-second
-limit including startup and parsing. All overlapping verdicts agreed.
+Each input ran once per solver, with six concurrent processes and a one-second
+limit including startup and parsing. The previous run used four processes.
 [See the Lean soundness proof, raw results and reproduction steps](bench/sat/README.md).
 
 ### Checking termination on real competition problems

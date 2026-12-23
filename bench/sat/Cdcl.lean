@@ -14,16 +14,26 @@ structure Step where
   pivot : Lit
 
 def resolve (a b : Clause) (p : Lit) :=
-  unique ((a.filter fun l => !same l p) ++ (b.filter fun l => !same l (neg p)))
+  let left := a.filter fun l => !same l p
+  left ++ (b.filter fun l => !same l (neg p) && !left.any (same l))
 
 def lookup (db : Array Clause) (i : Nat) : Clause :=
   if i < db.size then db[i]! else [⟨0,true⟩,⟨0,false⟩]
 
-def replay (db : Array Clause) : List Step → Nat → Bool
-  | [], last => (lookup db last).isEmpty
-  | s :: ss, last =>
-    let c := resolve (lookup db s.left) (lookup db s.right) s.pivot
-    replay (db.push c) ss last
+-- Keep the growing proof table in a state record so the generated
+-- recursive call can pass the new version without sharing every prefix.
+structure ReplayTable where
+  db : Array Clause
+  last : Nat
+
+def replaySteps (t : ReplayTable) : List Step → Bool
+  | [] => (lookup t.db t.last).isEmpty
+  | s :: ss =>
+    let c := resolve (lookup t.db s.left) (lookup t.db s.right) s.pivot
+    replaySteps ⟨t.db.push c,t.last⟩ ss
+
+def replay (db : Array Clause) (ss : List Step) (i : Nat) :=
+  replaySteps ⟨db,i⟩ ss
 
 def value (a : Array Nat) (v : Nat) := if v < a.size then a[v]! == 2*v+1 else false
 
@@ -49,15 +59,30 @@ def rankScore (p : Lit × Nat) : List (Lit × Nat) → List (Lit × Nat)
   | [] => [p]
   | x :: xs => if p.2 >= x.2 then p :: x :: xs else x :: rankScore p xs
 
-def updateH (h : Heuristic) (c : Clause) (lbd : Nat) : Heuristic :=
-  let decayed := h.scores.filterMap fun (l,v) =>
-    let d := v*95/100
-    if d == 0 then none else some (l,d)
-  let scores := c.foldl (fun xs l =>
-    let old := match xs.find? (fun p => p.1.v == l.v) with
-      | none => 0
-      | some p => p.2
-    rankScore (l,old+1024) (xs.filter (fun p => p.1.v != l.v))) decayed
+def mergeRank (xs ys : List (Lit × Nat)) : Nat → List (Lit × Nat)
+  | 0 => xs ++ ys
+  | n+1 =>
+    match xs,ys with
+    | [],_ => ys
+    | _,[] => xs
+    | x :: xt,y :: yt =>
+      if x.2 > y.2 then x :: mergeRank xt ys n else y :: mergeRank xs yt n
+
+-- Rebuild the ranked prefix in one pass over the old activity list.
+-- Newly bumped variables are a small subset. Keep ties in reverse
+-- learned-clause order as in successive front insertions.
+def rankedUpdate (n : Nat) (old : List (Lit × Nat)) (c : Clause) :=
+  let index := c.foldl (fun (a : Array Bool) l => a.set! l.v true)
+    (Array.replicate n false)
+  let vals := old.foldl (fun (a : Array Nat) p => a.set! p.1.v (p.2*95/100))
+    (Array.replicate n 0)
+  let keep := old.filterMap fun (l,_) =>
+    if index[l.v]! || vals[l.v]! == 0 then none else some (l,vals[l.v]!)
+  let added := c.foldl (fun xs l => rankScore (l,vals[l.v]!+1024) xs) []
+  mergeRank keep added (old.length + c.length)
+
+def updateH (h : Heuristic) (c : Clause) (lbd : Nat) (n : Nat) : Heuristic :=
+  let scores := rankedUpdate n h.scores c
   let q := lbd*256
   let fast := if h.fast == 0 then q else (7*h.fast+q)/8
   let slow := if h.slow == 0 then q else (63*h.slow+q)/64
@@ -121,22 +146,43 @@ def visit (x : Lit) (s : StateC) : List Nat → StateC
         visit x (addWatch {s with db := s.db.set! i c} z i) ids
     | _ => visit x s ids
 
--- Stop at the first unique implication point. Root conflicts still
--- require resolution all the way to the empty clause.
-def asserting (s : StateC) (c : Clause) :=
-  s.depth != 0 && (c.filter fun l => s.levels[l.v]! == s.depth).length == 1
+-- Mark the current resolvent by variable. Every literal in a conflicting
+-- clause is false, so its sign is determined by the trail. Keep proof
+-- indices for the replay checker, but materialize only the learned clause.
+structure Cut where
+  marks : Array Bool
+  active : Nat
+  index : Nat
+  next : Nat
+  log : List Step
 
-def analyze (s : StateC) (i : Nat) : List Entry → StateC × Nat
-  | [] => (s,i)
+def markClause (levels : Array Nat) (d skip : Nat) (a : Cut) : Clause → Cut
+  | [] => a
+  | l :: ls =>
+    if l.v == skip || a.marks[l.v]! then markClause levels d skip a ls
+    else
+      let cnt := if levels[l.v]! == d then a.active + 1 else a.active
+      markClause levels d skip {a with marks := a.marks.set! l.v true, active := cnt} ls
+
+def traceCut (s : StateC) (a : Cut) (ds : List Entry) : List Entry → Cut × List Entry
+  | [] => (a,ds.reverse)
   | e :: es =>
-    let p := neg e.lit
-    if asserting s s.db[i]! then (s,i)
-    else if e.why != 0 && s.db[i]!.any (same p) then
+    if !a.marks[e.lit.v]! then traceCut s a ds es
+    else if e.level == s.depth && e.why != 0 && (s.depth == 0 || a.active > 1) then
       let j := e.why-1
-      let c := resolve s.db[i]! s.db[j]! p
-      let k := s.db.size
-      analyze {s with db := s.db.push c, proofLog := ⟨i,j,p⟩ :: s.proofLog} k es
-    else analyze s i es
+      let b : Cut := ⟨a.marks,a.active-1,a.next,a.next+1,⟨a.index,j,neg e.lit⟩ :: a.log⟩
+      traceCut s (markClause s.levels s.depth e.lit.v b s.db[j]!) ds es
+    else traceCut s a (e :: ds) es
+
+def reserveRows (s : StateC) : Nat → StateC
+  | 0 => s
+  | k+1 => reserveRows {s with db := s.db.push []} k
+
+def findCut (s : StateC) (i : Nat) :=
+  let a : Cut := ⟨Array.replicate s.vals.size false,0,i,s.db.size,s.proofLog⟩
+  let (b,ds) := traceCut s (markClause s.levels s.depth 0 a s.db[i]!) [] s.trail
+  let t := reserveRows {s with proofLog := b.log} (b.next-s.db.size)
+  (t,b.index,ds)
 
 def undoC (d : Nat) (s : StateC) : List Entry → StateC
   | [] => {s with trail := []}
@@ -190,7 +236,7 @@ def recover (t : StateC) (i oldSize : Nat) (e : Entry) (es : List Entry) :=
   let learned := (e :: es).map fun r => neg r.lit
   let lbd := ((e :: es).foldl (fun ls r =>
     if ls.contains r.level then ls else r.level :: ls) ([] : List Nat)).length
-  let h := updateH t.heur learned lbd
+  let h := updateH t.heur learned lbd t.vals.size
   let restart := d != 0 && restartDue h
   let target := if restart then 0 else d
   let nextH := if restart then {h with fast := h.slow, age := 0} else h
@@ -204,15 +250,10 @@ def cdLoop (f : CNF) (s : StateC) : Nat → Nat
   | 0 => 0
   | n+1 =>
     if s.conflict != 0 then
-      let (t,i) := analyze s (s.conflict-1) s.trail
-      let c := t.db[i]!
-      if c.isEmpty then validate f t.vals t.proofLog i false
-      else
-        let ds := t.trail.filter fun e => c.any (same (neg e.lit))
-        match ds with
-        | [] => 0
-        | e :: es =>
-          cdLoop f (recover {t with cursor := f} i s.db.size e es) n
+      let (t,i,ds) := findCut s (s.conflict-1)
+      match ds with
+      | [] => validate f t.vals t.proofLog i false
+      | e :: es => cdLoop f (recover {t with cursor := f} i s.db.size e es) n
     else match s.pending with
     | x :: xs =>
       let ids := s.watch[key x]!

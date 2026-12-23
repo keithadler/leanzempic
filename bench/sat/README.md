@@ -3,7 +3,7 @@
 [Lean CDCL](Cdcl.lean) · [Soundness proof](Sound.lean) · [Handwritten Haskell](Manual.hs) · [Full results](full.csv) · [Earlier DPLL sample](DPLL.md)
 
 All 183 formulas from the [SAT Competition 2002 industrial archive](https://zenodo.org/records/11579848)
-were submitted to each of four solvers. This comparison covers that track only.
+were submitted to each of six solvers. This comparison covers that track only.
 
 ## Results
 
@@ -11,41 +11,77 @@ were submitted to each of four solvers. This comparison covers that track only.
 
 | Engine | SAT | UNSAT | Solved | Timeout | Unknown | Error | Shared median (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Lean | 36 | 83 | 119 | 64 | 0 | 0 | 36.25 |
-| Leanzempic | 43 | 85 | 128 | 55 | 0 | 0 | 53.97 |
-| Haskell | 41 | 79 | 120 | 63 | 0 | 0 | 55.19 |
-| MiniSat | 58 | 63 | 121 | 62 | 0 | 0 | 7.88 |
+| Lean | 37 | 83 | 120 | 63 | 0 | 0 | 38.92 |
+| Leanzempic | 47 | 88 | 135 | 48 | 0 | 0 | 33.52 |
+| Haskell | 42 | 79 | 121 | 62 | 0 | 0 | 39.90 |
+| MiniSat | 56 | 62 | 118 | 65 | 0 | 0 | 11.00 |
+| CaDiCaL | 56 | 76 | 132 | 51 | 0 | 0 | 21.48 |
+| Kissat | 56 | 86 | 142 | 41 | 0 | 0 | 19.22 |
 
-The shared median covers the 76 inputs that all four engines solved.
-Leanzempic and MiniSat both solved 90 inputs. Leanzempic finished 38 that
-MiniSat missed, and MiniSat finished 31 that Leanzempic missed.
+The shared median covers the 76 inputs that all six engines solved.
+Leanzempic solved 12 instances where all three external solvers timed out.
+At least one external solver solved 25 instances where Leanzempic timed out.
 All overlapping verdicts agreed.
 
 | Engine | Before | Now | Gained | Lost |
 |---|---:|---:|---:|---:|
-| Lean | 104 | 119 | 15 | 0 |
-| Leanzempic | 113 | 128 | 15 | 0 |
-| Haskell | 104 | 120 | 16 | 0 |
-| MiniSat | 116 | 121 | 5 | 0 |
+| Lean | 119 | 120 | 1 | 0 |
+| Leanzempic | 128 | 135 | 7 | 0 |
+| Haskell | 120 | 121 | 1 | 0 |
+| MiniSat | 121 | 118 | 0 | 3 |
 
-The [previous full run](gates.csv) already included structural hashing.
-All 15 `homer` formulas timed out for Leanzempic in that run. The new
-counting check proved all 15 unsatisfiable. MiniSat was unchanged between
-runs. Its results illustrate how the deadline affects comparisons.
+The [previous full run](counting.csv) launched four solvers per input.
+CaDiCaL and Kissat are new to this run. Contention changed, so differences
+between runs reflect both implementation changes and measurement conditions.
 
-In a [separate check](isolated.csv), each solver ran alone on the 15
-`homer` inputs. Native Lean, Leanzempic and handwritten Haskell each
-solved all 15. Leanzempic's median was 19.28 ms. MiniSat timed out on
-all 15. These 60 attempts are excluded from the main results.
+Each input ran once per solver, after two warmup calls per executable.
+Six processes launched together, rotating the start order per input.
+The one-second subprocess deadline includes startup, DIMACS reading,
+parsing, solving, any internal validation and exit. Download and normalization
+are excluded. Timeouts have no verdict and do not enter the shared median.
+CaDiCaL and Kissat run with `-q -n` to suppress diagnostics and model output.
+They run independently and do not supply hints or results to the other solvers.
 
-The shared median measures end-to-end time and excludes timeouts.
-Solved count is the primary comparison. Each instance
-ran once per engine with a one-second wall limit after two trivial warmups.
-The harness launched four single-threaded processes together for each instance,
-rotating launch order. Times include startup, parsing, search, validation where
-implemented and exit. They exclude archive processing. These measurements are
-sensitive to contention and differ from the earlier serial DPLL sample.
-A timeout provides no verdict.
+## Solve counts by family
+
+The verified counting rule accounts for a distinctive result. The Lean-based
+search and handwritten port decided all 15 `homer` inputs. Twelve of those
+timed out for all three external solvers. On the `dp` family, CaDiCaL solved
+19 of 22 and Leanzempic solved 10. Readers can regenerate this table from
+the raw measurements with [families.py](families.py). Grouping uses filenames
+only after the run.
+
+| Family | Inputs | Lean | Leanzempic | Haskell | MiniSat | CaDiCaL | Kissat |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bart` | 21 | 21 | 21 | 21 | 21 | 21 | 21 |
+| `bmc` | 10 | 7 | 7 | 6 | 8 | 8 | 8 |
+| `ca` | 8 | 6 | 6 | 5 | 8 | 8 | 8 |
+| `cache` | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `comb` | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `dp` | 22 | 10 | 10 | 8 | 18 | 19 | 18 |
+| `f2clk` | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `fifo` | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
+| `fpga_routing` | 32 | 11 | 25 | 15 | 30 | 29 | 30 |
+| `homer` | 15 | 15 | 15 | 15 | 0 | 0 | 3 |
+| `ip` | 4 | 0 | 0 | 0 | 2 | 1 | 1 |
+| `med` | 4 | 2 | 3 | 3 | 3 | 4 | 4 |
+| `rand_net` | 48 | 48 | 48 | 48 | 25 | 40 | 48 |
+| `w` | 7 | 0 | 0 | 0 | 2 | 1 | 1 |
+
+## Implementation changes
+
+The Lean search marks variables on the implication trail instead of constructing
+every intermediate resolvent. It still records resolution steps. Proof replay
+keeps the table in a state record so generated recursive calls can reuse
+the growing array. Activity updates merge a sorted list of bumped variables
+with the existing ranking. The handwritten port retains its own conflict
+analysis and replay code.
+
+Both Haskell drivers parse canonical DIMACS using strict ByteStrings and run
+with GHC defaults adjusted by `-A16m -O256m`. Generated Haskell uses checked
+machine words with an exact Natural retry on arithmetic overflow. The
+[exact replay script](check_exact.py) separately checks completed answers
+outside the timed comparison. It confirmed all 135 Leanzempic decisions.
 
 ## Verified counting
 
@@ -73,12 +109,12 @@ in either order have equivalent outputs. Hash collisions alone never merge
 two gates. The checker uses pairs of clauses to show that setting an output
 selector to true would require two equivalent signals to disagree. If every
 literal of a clause is impossible, the formula is unsatisfiable. Otherwise
-the original CDCL search runs on the unmodified formula.
+the remaining checks and CDCL search use the unmodified formula.
 
 [Sound.lean](Sound.lean) proves `Circuit.gateSound` and incorporates it into
 `cdSolve_sound`. The proof checks logical consequences independently of the
 gate traversal order. The handwritten Haskell port uses ordered maps and sets.
-Sixteen shuffled circuit tests compare all four engines with exhaustive truth
+Sixteen shuffled circuit tests compare all six engines with exhaustive truth
 tables, including removal of each required clause in turn.
 
 ## Search and verification
@@ -92,8 +128,8 @@ watched literals per non-unit clause and apply the following rules.
   and assert the learned literal. At level zero, derive the empty clause.
 - **VSIDS branching.** Multiply activity by 0.95 with integer rounding down
   after each conflict. Add 1,024 to each learned-clause variable. Choose the
-  highest-scoring free variable. Uniform decay preserves rank, so only
-  variables bumped by the learned clause need reinsertion. Stop at the first
+  highest-scoring free variable. Uniform decay preserves rank, so the Lean
+  implementation merges the updated variables with the remaining ranking. Stop at the first
   free candidate. When scores offer no candidate, resume scanning at the
   last unmet original clause. Backtracking resets that scan.
 - **Phase saving.** On backtracking, remember each removed assignment.
@@ -113,7 +149,8 @@ watched literals per non-unit clause and apply the following rules.
 
 Lean proves `cdSolve_sound` for the executable Lean definition. A returned
 1 means an assignment satisfies the input, and a returned 2 means no such
-assignment exists. The checker evaluates the original formula or replays a
+assignment exists. The solver can prove UNSAT by structural hashing or counting.
+For CDCL it checks a model against the original formula or replays a
 resolution derivation from the original clauses. The search has a 100 million
 step cap. A failed check or exhausted budget returns 0 (UNKNOWN). Soundness
 does not imply this search always decides. The earlier [complete DPLL proof](Proof.lean)
@@ -124,7 +161,8 @@ and the handwritten port remain outside the Lean theorem.
 
 Use Lean 4.36.0, GHC 9.14.1, Apple Clang, zlib and Python 3. The build pins
 [MiniSat](https://github.com/niklasso/minisat/tree/37dc6c67e2af26379d88ce349eb9c4c6160e8543)
-and applies two C++ declaration fixes for Apple Clang.
+and applies two C++ declaration fixes for Apple Clang. Install CaDiCaL 3.1.0
+and Kissat 4.0.4 on PATH as `cadical` and `kissat` to match this run.
 
 ```sh
 sh bench/sat/build.sh
@@ -132,8 +170,9 @@ curl -fL https://zenodo.org/records/11579848/files/sat-competition-2002-industri
 python3 -B bench/sat/test.py
 python3 -B bench/sat/prepare.py
 python3 -B bench/sat/full.py
-python3 -B bench/sat/isolated.py
+python3 -B bench/sat/check_exact.py
 python3 -B bench/sat/summary.py
+python3 -B bench/sat/families.py build/sat/full.csv
 python3 -B bench/sat/compare.py build/sat/full.csv build/sat/coverage.svg
 ```
 

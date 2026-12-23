@@ -9,7 +9,8 @@ warm = d/"warm.cnf"
 warm.write_text("p cnf 1 1\n1 0\n")
 for engine in commands:
     attempt(engine,warm)
-    run(engine,warm)
+    if engine in baseline:
+        run(engine,warm)
 
 rng = Random(846)
 cases = [[], [[]], [[1,-1]], [[1],[-1]], [[1,1],[-1]], [[1,2],[-1,2],[1,-2],[-1,-2]]]
@@ -33,7 +34,7 @@ for cs in cases:
     for e in baseline:
         if e!='MiniSat':
             assert run(e,path)[0]==expected, (e,cs)
-print(len(cases),'truth-table cases passed on CDCL, baseline DPLL and MiniSat')
+print(len(cases),'truth-table cases passed on CDCL, baseline DPLL and external solvers')
 
 # Force repeated conflicts beyond the tiny truth tables. Each pigeon
 # needs a hole and no hole may be shared by two different pigeons.
@@ -45,7 +46,7 @@ for holes in [3,4,5]:
         prepare((f'p cnf {holes*pigeons} {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
         for e in commands:
             assert attempt(e,path)[1]==('SAT' if holes==pigeons else 'UNSAT'), (e,holes,pigeons)
-print('Six pigeonhole cases passed on all four engines')
+print('Six pigeonhole cases passed on all six engines')
 
 # Two ANDs with swapped inputs must agree. Each output selector
 # requires a disagreement. Dropping any gate clause permits a model.
@@ -64,7 +65,7 @@ for missing in range(-1,len(network)):
     prepare((f'p cnf 8 {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
     for e in commands:
         assert attempt(e,path)[1]==('SAT' if sat else 'UNSAT'), (e,cs)
-print('16 shuffled circuit and missing-clause tests passed on all four engines')
+print('16 shuffled circuit and missing-clause tests passed on all six engines')
 
 # Dropping any exclusion allows two pigeons to share a hole. Shuffle the
 # polarity and order to ensure recognition depends only on the clauses.
@@ -79,4 +80,4 @@ for missing in range(-1,len(php)):
     prepare((f'p cnf 12 {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
     for e in commands:
         assert attempt(e,path)[1]==('UNSAT' if missing<0 else 'SAT'), (e,cs)
-print('23 signed counting cases passed on all four engines')
+print('23 signed counting cases passed on all six engines')
