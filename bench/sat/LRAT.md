@@ -9,15 +9,21 @@ separately so no solver gets credit for an answer it was handed.
 
 ![Median checking time by proof size](lrat.svg)
 
-All three configurations verified **81 of 81** proofs. Tenet-SAT at its
-default setting used **42% of the generated checker’s total wall time**.
-Leanzempic finished first against that setting on 27 inputs.
+All three configurations verified **81 of 81** proofs in both runs. The
+chart and medians use the first run. Leanzempic finished ahead of the
+default Tenet-SAT configuration on 65 files in each run.
 
-| Checker | Verified | Median | Total | Median below 1 MB (27) | Median at least 1 MB (54) |
+| Checker | Median | Total | Repeat total | Median below 1 MB (27) | Median at least 1 MB (54) |
 |---|---:|---:|---:|---:|---:|
-| Leanzempic | 81 | 110.09 ms | 15.015 s | 19.05 ms | 182.29 ms |
-| Tenet-SAT, one worker | 81 | 82.14 ms | 7.212 s | 48.06 ms | 96.61 ms |
-| Tenet-SAT, default | 81 | 79.82 ms | 6.255 s | 47.95 ms | 84.46 ms |
+| Leanzempic | 39.02 ms | 4.929 s | 4.896 s | 11.35 ms | 59.20 ms |
+| Tenet-SAT, one worker | 85.22 ms | 7.455 s | 7.413 s | 46.97 ms | 98.68 ms |
+| Tenet-SAT, default | 79.11 ms | 6.383 s | 6.375 s | 49.79 ms | 88.19 ms |
+
+Leanzempic took 15.015 s in the [previous run](lrat_before.csv). On the
+54 larger proofs its total dropped from 14.356 s to **4.580 s**. Tenet-SAT
+took 4.933 s by default on those same files in the first rerun.
+
+[First run](lrat_times.csv) · [Repeat](lrat_repeat.csv)
 
 The size split uses 1,000,000 proof bytes and is descriptive. Startup
 contributes to the small-file timings. This run does not isolate the
@@ -39,7 +45,16 @@ Leanzempic solver returned UNSAT on 65 and timed out on 16. The additional
   rotating the order across formulas. Timings include startup, file reads,
   parsing, verification and exit. Proof generation is excluded. The .NET
   release build used one worker or the machine default of eight. The GHC
-  build used one capability and exact natural numbers.
+  build used one capability with a 48 MiB allocation area, a 256 MiB
+  minimum old generation and the periodic RTS timer disabled. The external
+  five-second timeout still applies.
+* The new reader scans decimal fields directly and builds clauses in reverse
+  literal order, preserving clause and hint order. Fields are limited to
+  unsigned 32-bit magnitudes on a 64-bit host. The generated machine-word
+  backend has space for doubled IDs and encoded literals. Lean stores one
+  timestamp and polarity per variable in a single word. Inlining the update
+  avoids copying the assignment array for each hint. The timings include
+  all these changes together.
 * The [Lean kernel](LratBench.lean) checks reverse unit propagation (RUP).
   It assumes the proposed clause is false, follows the cited clauses in
   order and requires a conflict. It checks deletions and requires a final
@@ -60,12 +75,16 @@ git clone https://github.com/keithadler/tenet-sat.git build/sat/tenet
 git -C build/sat/tenet checkout 72937481548301c1d91bb9e144927fb1fa1bf402
 dotnet build build/sat/tenet/src/TenetSat -c Release
 lake env lean bench/sat/LratBench.lean
-ghc -O2 -iruntime -ibuild/sat -outputdir build/sat/lobj bench/sat/LratMain.hs -o build/sat/check-lrat
+ghc -O2 -rtsopts -with-rtsopts="-V0 -A48m -O256m" -iruntime -ibuild/sat -outputdir build/sat/lobj bench/sat/LratMain.hs -o build/sat/check-lrat
 python3 bench/sat/lrat_test.py
 python3 bench/sat/lrat_inputs.py --replay
+python3 bench/sat/lrat_test.py --corpus
 python3 bench/sat/lrat_compare.py
 python3 bench/sat/lrat_summary.py build/sat/lrat/generation.csv build/sat/lrat/times.csv
 ```
+
+The corpus test removed the final conflict hints from every proof. The
+generated checker rejected all 81 damaged copies.
 
 Replay regenerates the recorded proofs with a longer generation limit and
 checks their byte lengths and hashes. Omit `--replay` to repeat the timed

@@ -25,8 +25,10 @@ limit including startup and parsing. The previous run used four processes.
 
 In a [separate proof-checking benchmark](bench/sat/LRAT.md), an experimental
 Lean RUP checker compiled with Leanzempic and Tenet-SAT both verified all
-81 CaDiCaL proofs. Tenet-SAT took 6.26 seconds in total and Leanzempic
-took 15.02 seconds. Leanzempic had the lower median for proofs under 1 MB.
+81 CaDiCaL proofs. Leanzempic finished in **4.929 seconds**, down from
+15.015 seconds. Tenet-SAT took 6.383 seconds by default and 7.455 seconds
+with one worker. A repeat put Leanzempic at 4.896 seconds. These times
+include process startup and parsing for each proof.
 
 ![Median proof-checking time by file size for Leanzempic and Tenet-SAT](bench/sat/lrat.svg)
 

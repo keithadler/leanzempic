@@ -7,15 +7,20 @@ structure ProofLine where
   lits : List Nat
   hints : List Nat
 
-def opposite (l : Nat) := if l % 2 == 0 then l+1 else l-1
+-- A single slot per variable holds twice the addition id plus the sign
+-- of its false literal. Earlier additions have smaller timestamps.
+@[inline] def markFalse (marks : Array Nat) (stamp l : Nat) :=
+  marks.set! (l / 2) (stamp ||| (l &&& 1))
 
 -- The current addition id timestamps the literals assumed false.
 -- Zero means conflict, one means satisfied or non-unit.
 def unitLit (marks : Array Nat) (stamp : Nat) : List Nat → Nat → Nat
   | [], u => u
   | l::ls, u =>
-    if l < 2 || marks[opposite l]! == stamp then 1
-    else if marks[l]! == stamp then unitLit marks stamp ls u
+    if l < 2 then 1 else
+    let v := marks[l / 2]!
+    if v == (stamp ||| (l &&& 1)) then unitLit marks stamp ls u
+    else if v >= stamp then 1
     else if u == 0 then unitLit marks stamp ls l
     else 1
 
@@ -31,7 +36,7 @@ def replay (db : Array (List Nat)) (a : Assignment) :
     let u := unitLit a.marks a.stamp db[h]! 0
     if u == 0 then (if hs.isEmpty then some a.marks else none)
     else if u == 1 then none
-    else replay db ⟨a.stamp, a.marks.set! (opposite u) a.stamp⟩ hs
+    else replay db ⟨a.stamp, markFalse a.marks a.stamp (u ^^^ 1)⟩ hs
 
 structure Table where
   db : Array (List Nat)
@@ -43,7 +48,7 @@ def forgetClauses (t : Table) : List Nat → Table
 
 def assumeFalse (a : Assignment) : List Nat → Assignment
   | [] => a
-  | l::ls => assumeFalse ⟨a.stamp, a.marks.set! l a.stamp⟩ ls
+  | l::ls => assumeFalse ⟨a.stamp, markFalse a.marks a.stamp l⟩ ls
 
 def runLines (t : Table) : List ProofLine → Bool
   | [] => false
@@ -55,7 +60,7 @@ def runLines (t : Table) : List ProofLine → Bool
       else runLines (forgetClauses t r.hints) rs
     else if r.id != db.size then false
     else
-      let m := assumeFalse ⟨r.id, marks⟩ r.lits
+      let m := assumeFalse ⟨2*r.id, marks⟩ r.lits
       match replay db m r.hints with
       | none => false
       | some m =>
@@ -63,6 +68,6 @@ def runLines (t : Table) : List ProofLine → Bool
         else runLines ⟨db.push r.lits, m⟩ rs
 
 def checkLR (n : Nat) (f : List (List Nat)) (rows : List ProofLine) : Bool :=
-  runLines ⟨f.foldl (fun a c => a.push c) #[[]], Array.replicate (2*n+2) 0⟩ rows
+  runLines ⟨f.foldl (fun a c => a.push c) #[[]], Array.replicate (n+1) 0⟩ rows
 
 #zempic checkLR to "build/sat/Lrat.hs"
