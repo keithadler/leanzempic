@@ -11,10 +11,9 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 ### Verified SAT solving on industrial problems
 
-Leanzempic solved **113 of 183** SAT Competition 2002 industrial problems,
-up from 67. A verified circuit check added 48 UNSAT decisions in the
-`rand_net` family. Two previously solved inputs timed out. Native Lean and
-handwritten Haskell each solved 104, and MiniSat solved 116.
+Leanzempic solved **128 of 183** SAT Competition 2002 industrial problems,
+up from 113. A verified counting check proved all 15 `homer` formulas
+unsatisfiable. Native Lean solved 119, handwritten Haskell 120 and MiniSat 121.
 
 ![Industrial SAT problems solved in the current and previous runs](bench/sat/coverage.svg)
 

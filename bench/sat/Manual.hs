@@ -110,8 +110,21 @@ gateCheck f = all ((>=2).length) f && length (filter ((>3).length) f)==1
     blocked x = any (\(y,z) -> rep aliases y==rep aliases z &&
                    ((-y,-z) `elem` bucket (-x) || (-z,-y) `elem` bucket (-x))) (bucket (-x))
 
+-- First-fit grouping by pairwise binary exclusions. Every long clause
+-- needs one true occurrence and each group can supply at most one.
+countCheck :: [Clause] -> Bool
+countCheck f = length demands>1 && sum (map length demands)<=1024 &&
+               length (foldl' (flip place) [] (concat demands)) < length demands
+  where
+    demands=filter ((>2).length) f
+    excl=M.fromListWith I.union [(a,I.singleton b) | [x,y]<-f,(a,b)<-[(-x,-y),(-y,-x)]]
+    place x [] = [[x]]
+    place x (g:gs)
+      | all (\y -> I.member y (M.findWithDefault I.empty x excl)) g = (x:g):gs
+      | otherwise = g:place x gs
+
 solve :: [Clause] -> Natural
-solve f | gateCheck f = 2
+solve f | gateCheck f || countCheck f = 2
 solve f = go (100000000::Int) initial where
   original=M.fromDistinctAscList (zip [1..] f)
   start=S (M.map nub original) M.empty M.empty [] [] 0 0 [] M.empty [] 0 0 0 M.empty f [] [] 0

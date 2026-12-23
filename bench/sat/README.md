@@ -11,39 +11,57 @@ were submitted to each of four solvers. This comparison covers that track only.
 
 | Engine | SAT | UNSAT | Solved | Timeout | Unknown | Error | Shared median (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Lean | 36 | 68 | 104 | 79 | 0 | 0 | 36.09 |
-| Leanzempic | 43 | 70 | 113 | 70 | 0 | 0 | 51.14 |
-| Haskell | 40 | 64 | 104 | 79 | 0 | 0 | 56.53 |
-| MiniSat | 57 | 59 | 116 | 67 | 0 | 0 | 8.05 |
+| Lean | 36 | 83 | 119 | 64 | 0 | 0 | 36.25 |
+| Leanzempic | 43 | 85 | 128 | 55 | 0 | 0 | 53.97 |
+| Haskell | 41 | 79 | 120 | 63 | 0 | 0 | 55.19 |
+| MiniSat | 58 | 63 | 121 | 62 | 0 | 0 | 7.88 |
 
-The shared median covers the 74 inputs that all four engines solved.
-Leanzempic solved 43 SAT and 70 UNSAT instances. It shared 88 solves with
-MiniSat, finished 25 that MiniSat missed and missed 28 that MiniSat finished.
+The shared median covers the 76 inputs that all four engines solved.
+Leanzempic and MiniSat both solved 90 inputs. Leanzempic finished 38 that
+MiniSat missed, and MiniSat finished 31 that Leanzempic missed.
 All overlapping verdicts agreed.
 
 | Engine | Before | Now | Gained | Lost |
 |---|---:|---:|---:|---:|
-| Lean | 56 | 104 | 48 | 0 |
-| Leanzempic | 67 | 113 | 48 | 2 |
-| Haskell | 57 | 104 | 48 | 1 |
-| MiniSat | 120 | 116 | 1 | 5 |
+| Lean | 104 | 119 | 15 | 0 |
+| Leanzempic | 113 | 128 | 15 | 0 |
+| Haskell | 104 | 120 | 16 | 0 |
+| MiniSat | 116 | 121 | 5 | 0 |
 
-The [previous run](phase.csv) included phase saving, database reduction and
-ranked selection. The comparison checks input hashes and answers before
-counting gains. All 48 gains for Leanzempic were in the `rand_net` family.
-The two lost solves were `ca064` and `fpga_routing-9symml_gr_2pin_w6`.
-On the 51 problems all four finished in both runs, Leanzempic's median
-changed from 31.64 to 31.17 ms. MiniSat was unchanged, and its solve count
-also varied. The three-solve gap is sensitive to the one-second cutoff.
+The [previous full run](gates.csv) already included structural hashing.
+All 15 `homer` formulas timed out for Leanzempic in that run. The new
+counting check proved all 15 unsatisfiable. MiniSat was unchanged between
+runs. Its results illustrate how the deadline affects comparisons.
 
-Shared median is the median end-to-end time on instances all four solved.
-It excludes timeouts. Solved count is the primary comparison. Each instance
+In a [separate check](isolated.csv), each solver ran alone on the 15
+`homer` inputs. Native Lean, Leanzempic and handwritten Haskell each
+solved all 15. Leanzempic's median was 19.28 ms. MiniSat timed out on
+all 15. These 60 attempts are excluded from the main results.
+
+The shared median measures end-to-end time and excludes timeouts.
+Solved count is the primary comparison. Each instance
 ran once per engine with a one-second wall limit after two trivial warmups.
 The harness launched four single-threaded processes together for each instance,
 rotating launch order. Times include startup, parsing, search, validation where
 implemented and exit. They exclude archive processing. These measurements are
 sensitive to contention and differ from the earlier serial DPLL sample.
 A timeout provides no verdict.
+
+## Verified counting
+
+Each clause of more than two literals requires a true occurrence. Group
+occurrences greedily, placing two in the same group only when the input
+proves they cannot both be true. For example, the binary clause
+`¬x ∨ ¬y` permits grouping `x` with `y`. If the groups are fewer than
+the clauses demanding a true occurrence, no assignment satisfies the input.
+
+[The proof](Sound.lean) shows that each satisfied demand increases the
+number of occupied groups. It counts occurrences even when a literal
+appears repeatedly. The check limits grouping to 1,024 occurrences to
+control the cost of pairwise comparisons. Larger or inconclusive cases
+continue to CDCL. Solver code receives only the variable count and clauses.
+The regression suite includes 23 shuffled, signed pigeonhole cases and
+a direct check that repeated clauses cannot force a false contradiction.
 
 ## Verified circuit preprocessing
 
@@ -114,6 +132,7 @@ curl -fL https://zenodo.org/records/11579848/files/sat-competition-2002-industri
 python3 -B bench/sat/test.py
 python3 -B bench/sat/prepare.py
 python3 -B bench/sat/full.py
+python3 -B bench/sat/isolated.py
 python3 -B bench/sat/summary.py
 python3 -B bench/sat/compare.py build/sat/full.csv build/sat/coverage.svg
 ```

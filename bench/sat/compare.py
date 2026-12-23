@@ -1,4 +1,4 @@
-"""Compare paired verdicts with the previous phase-saving measurements."""
+"""Compare paired verdicts with the previous structural hashing measurements."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -17,7 +17,7 @@ def read(path):
     assert len(rows)==183*4
     return rows
 
-old = read(root/'phase.csv')
+old = read(root/'gates.csv')
 new = read(Path(sys.argv[1]) if len(sys.argv)>1 else root/'full.csv')
 names = sorted({n for n,_ in old})
 assert len(names)==183 and old.keys()==new.keys()
@@ -64,6 +64,6 @@ if len(sys.argv)>2:
                       f'<rect x="228" y="{y}" width="{3*b}" height="25" rx="4" fill="#36d4bf"/>',
                       f'<path d="M{228+3*a} {y-4}v33" stroke="white" stroke-width="3"/>',
                       f'<text x="835" y="{y+19}" font-size="18">{b} / 183</text>'])
-    parts.extend(['<text x="36" y="384" font-size="16" fill="#bac9df">Structural hashing of Boolean gates · MiniSat unchanged in both runs</text>',
+    parts.extend(['<text x="36" y="384" font-size="16" fill="#bac9df">Verified counting with mutually exclusive groups · MiniSat unchanged in both runs</text>',
                   '</g></svg>'])
     Path(sys.argv[2]).write_text('\n'.join(parts)+'\n')

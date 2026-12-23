@@ -244,6 +244,84 @@ theorem gateSound (n : Nat) (f : CNF) (h : gateCheck n f = true) : ¬ ∃ a, Mod
   obtain ⟨l,hl,el⟩ := hv c hc
   exact blockK v ok (foldK v ok _ inv _).1 l (List.all_eq_true.mp allc l hl) el
 
+-- Count groups containing a true literal under an arbitrary model. A true
+-- occurrence cannot join an occupied group because of the binary exclusions.
+open Classical in
+noncomputable def occupied : CNF → Nat
+  | [] => 0
+  | g :: gs => (if Good a g then 1 else 0) + occupied gs
+
+theorem capacity (gs : CNF) : occupied a gs ≤ gs.length := by
+  induction gs with
+  | nil => simp [occupied]
+  | cons g gs ih =>
+    rw [occupied,List.length_cons]
+    split <;> omega
+
+theorem placeK (ok : Known (Fact a) t) (x : Lit) (gs : CNF) :
+    occupied a (placeLit t x gs) = occupied a gs + (if a x.v = x.b then 1 else 0) := by
+  classical
+  induction gs with
+  | nil => simp [placeLit,occupied,Good]
+  | cons g gs ih =>
+    rw [placeLit]
+    split
+    · rename_i compat
+      have excl : a x.v = x.b → ¬ Good a g := by
+        rintro hx ⟨y,hy,vy⟩
+        have h := factK a ok (List.all_eq_true.mp compat y hy)
+        simp only [vneg] at h
+        simp [V,hx,vy] at h
+      have eq : Good a (x::g) ↔ a x.v = x.b ∨ Good a g := by simp [Good]
+      rw [occupied,occupied]
+      by_cases hx : a x.v = x.b
+      · simp [eq,hx,excl hx,Nat.add_comm]
+      · simp [eq,hx]
+    · rw [occupied,occupied,ih,Nat.add_assoc]
+
+theorem packK (ok : Known (Fact a) t) (c : Clause) (gs : CNF) :
+    occupied a gs ≤ occupied a (packClause t gs c) ∧
+    (Good a c → occupied a gs < occupied a (packClause t gs c)) := by
+  induction c generalizing gs with
+  | nil => simp [packClause,Good]
+  | cons x xs ih =>
+    specialize ih (placeLit t x gs)
+    have hp := placeK a ok x gs
+    change occupied a gs ≤ occupied a (packClause t (placeLit t x gs) xs) ∧
+      (Good a (x::xs) → occupied a gs < occupied a (packClause t (placeLit t x gs) xs))
+    refine ⟨by omega, ?_⟩
+    intro h
+    have eq : Good a (x::xs) ↔ a x.v = x.b ∨ Good a xs := by simp [Good]
+    rcases eq.mp h with hx | hxs
+    · rw [ite_eq_left hx] at hp
+      omega
+    · have := ih.2 hxs
+      omega
+
+theorem demandK (ok : Known (Fact a) t) (cs gs : CNF) (m : Model a cs) :
+    occupied a gs + cs.length ≤ occupied a (cs.foldl (packClause t) gs) := by
+  induction cs generalizing gs with
+  | nil => simp
+  | cons c cs ih =>
+    have inc := (packK a ok c gs).2 (m c (by simp))
+    specialize ih (packClause t gs c) (fun d hd => m d (by simp [hd]))
+    rw [List.foldl_cons,List.length_cons]
+    omega
+
+theorem countSound (n : Nat) (f : CNF) (h : countCheck n f = true) : ¬ ∃ v, Model v f := by
+  rintro ⟨v,hv⟩
+  have ok := indexK v f _ (initK _ (2*n+2)) hv
+  let cs := f.filter (fun c => c.length > 2)
+  have lower := demandK v ok cs [] (fun c hc => hv c (List.mem_filter.mp hc).1)
+  have upper := capacity v (cs.foldl (packClause (f.foldl addFacts (Array.replicate (2*n+2) []))) [])
+  unfold countCheck at h
+  dsimp only at h
+  split at h
+  · have lt := of_decide_eq_true h
+    unfold cs at lower upper
+    omega
+  · contradiction
+
 end Circuit
 
 theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) := by
@@ -253,7 +331,10 @@ theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) := by
   · rename_i h
     simp only [Bool.and_eq_true] at h
     exact ⟨by simp, fun _ => Circuit.gateSound n f h.2⟩
-  · apply loopSound
+  · split
+    · rename_i h
+      exact ⟨by simp, fun _ => Circuit.countSound n f h⟩
+    · apply loopSound
 
 #print axioms cdSolve_sound
 
@@ -325,3 +406,17 @@ private def sweepTest : Bool :=
     u.watch[3]! == [2,1] && u.watch[4]! == [2,1] &&
     w.db[1]!.isEmpty && w.db[2]!.isEmpty && w.watch[3]!.isEmpty && w.watch[4]!.isEmpty
 #guard sweepTest
+
+-- Exercise the counting path directly. Removing a single exclusion
+-- permits a shared hole. Repeated occurrences must not be deduplicated.
+private def packingTest : Bool :=
+  let rows := (List.range 4).map fun i =>
+    (List.range 3).map fun j => Lit.mk (1 + 3*i + j) true
+  let bans := (List.range 4).flatMap fun i =>
+    (List.range i).flatMap fun k =>
+      (List.range 3).map fun j => [Lit.mk (1+3*i+j) false, Lit.mk (1+3*k+j) false]
+  let dup := [Lit.mk 1 true,Lit.mk 2 true,Lit.mk 3 true]
+  countCheck 12 (rows ++ bans) &&
+    !(countCheck 12 (rows ++ bans.drop 1)) &&
+    !(countCheck 3 [dup,dup,dup,dup])
+#guard packingTest

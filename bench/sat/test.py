@@ -65,3 +65,18 @@ for missing in range(-1,len(network)):
     for e in commands:
         assert attempt(e,path)[1]==('SAT' if sat else 'UNSAT'), (e,cs)
 print('16 shuffled circuit and missing-clause tests passed on all four engines')
+
+# Dropping any exclusion allows two pigeons to share a hole. Shuffle the
+# polarity and order to ensure recognition depends only on the clauses.
+ids = [[1+i*3+j for j in range(3)] for i in range(4)]
+php = ids + [[-ids[i][j],-ids[k][j]] for i in range(4) for k in range(i) for j in range(3)]
+for missing in range(-1,len(php)):
+    signs = [rng.choice([-1,1]) for _ in range(13)]
+    cs = [[signs[abs(l)]*l for l in c] for i,c in enumerate(php) if i!=missing]
+    rng.shuffle(cs)
+    for c in cs:
+        rng.shuffle(c)
+    prepare((f'p cnf 12 {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
+    for e in commands:
+        assert attempt(e,path)[1]==('UNSAT' if missing<0 else 'SAT'), (e,cs)
+print('23 signed counting cases passed on all four engines')

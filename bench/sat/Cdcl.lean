@@ -324,10 +324,31 @@ def circuitShape (f : CNF) :=
   f.all (fun c => c.length >= 2) && f.any (fun c => c.length > 3) &&
     (f.filter (fun c => c.length > 3)).length == 1
 
+-- A binary clause ¬x ∨ ¬y certifies that x and y cannot both be true.
+-- Group literal occurrences, including duplicates, never just variable IDs.
+def placeLit (t : Buckets) (x : Lit) : CNF → CNF
+  | [] => [[x]]
+  | g :: gs =>
+    if g.all (fun y => hasFact t (neg x) (neg y) (neg y)) then (x :: g) :: gs
+    else g :: placeLit t x gs
+
+def packClause (t : Buckets) (gs : CNF) (c : Clause) :=
+  c.foldl (fun acc l => placeLit t l acc) gs
+
+def countCheck (n : Nat) (f : CNF) :=
+  let demands := f.filter (fun c => c.length > 2)
+  -- Limit quadratic grouping work. Skipping the check leaves CDCL intact.
+  let volume := demands.foldl (fun k c => k+c.length) 0
+  if demands.length > 1 && volume <= 1024 then
+    let t := f.foldl addFacts (Array.replicate (2*n+2) [])
+    decide ((demands.foldl (packClause t) []).length < demands.length)
+  else false
+
 def cdSolve (n : Nat) (f : CNF) :=
   let s : StateC := ⟨#[],Array.replicate (2*n+2) [],Array.replicate (n+1) 0,[],[],0,0,[],
     Array.replicate (n+1) 0,⟨[],0,0,0⟩,Array.replicate (n+1) 0,f,[],[],0⟩
-  if circuitShape f && gateCheck n f then 2 else cdLoop f (initC s f) 100000000
+  if circuitShape f && gateCheck n f then 2
+  else if countCheck n f then 2 else cdLoop f (initC s f) 100000000
 
 #zempic cdSolve to "build/sat/Search.hs"
 
