@@ -223,10 +223,111 @@ def cdLoop (f : CNF) (s : StateC) : Nat → Nat
       | none => validate f s.vals [] 0 true
       | some pair => cdLoop f (assignC {s with depth := s.depth+1, cursor := pair.2} pair.1 0) n
 
+-- A triple represents a disjunction in the occurrence index, an AND
+-- definition in the gate table, or an equivalence in the alias table.
+structure Tri where
+  x : Lit
+  y : Lit
+  z : Lit
+
+abbrev Buckets := Array (List Tri)
+
+def fetch (t : Buckets) (i : Nat) := if i < t.size then t[i]! else []
+def putT (t : Buckets) (i : Nat) (g : Tri) :=
+  if i < t.size then t.set! i (g :: t[i]!) else t
+
+def rotateIn (t : Buckets) (x y z : Lit) := putT t (key x) ⟨x,y,z⟩
+def addFacts (t : Buckets) : Clause → Buckets
+  | [x,y] => rotateIn (rotateIn t x y y) y x x
+  | [x,y,z] => rotateIn (rotateIn (rotateIn t x y z) y z x) z x y
+  | _ => t
+
+def hasFact (t : Buckets) (x y z : Lit) :=
+  (fetch t (key x)).any fun g => same g.x x && same g.y y && same g.z z
+
+-- Clause x ∨ y ∨ z together with ¬x ∨ ¬y and ¬x ∨ ¬z
+-- defines the signed literal x as (¬y ∧ ¬z).
+def defines (t : Buckets) (g : Tri) :=
+  hasFact t g.x g.y g.z &&
+  hasFact t (neg g.x) (neg g.y) (neg g.y) &&
+  hasFact t (neg g.x) (neg g.z) (neg g.z)
+
+def inputsFor (t : Buckets) (defs : Buckets) (x y z : Lit) :=
+  let g := Tri.mk x y z
+  if defines t g then putT defs x.v g else defs
+
+def definitions (t defs : Buckets) : Clause → Buckets
+  | [x,y,z] => inputsFor t (inputsFor t (inputsFor t defs x y z) y z x) z x y
+  | _ => defs
+
+-- Postorder only guides search. Cycles and duplicate definitions cannot
+-- establish equivalence without passing the checked gate rule below.
+def schedule (defs : Buckets) (seen : Array Bool) (work : List (Nat × Bool))
+    (out : List Tri) : Nat → List Tri
+  | 0 => out.reverse
+  | k+1 =>
+    match work with
+    | [] => out.reverse
+    | (v,done) :: rest =>
+      match fetch defs v with
+      | [] => schedule defs seen rest out k
+      | g :: _ =>
+        if done then schedule defs seen rest (g :: out) k
+        else if seen[v]! then schedule defs seen rest out k
+        else schedule defs (seen.set! v true)
+          ((g.y.v,false) :: (g.z.v,false) :: (v,true) :: rest) out k
+
+def roots : CNF → List (Nat × Bool) → List (Nat × Bool)
+  | [], acc => acc
+  | c :: cs, acc => roots cs (c.foldl (fun a l => (l.v,false) :: a) acc)
+
+def reprL (r : Buckets) (x : Lit) :=
+  match (fetch r (key x)).find? (fun p => same p.x x) with
+  | none => x
+  | some p => p.y
+
+structure Gates where
+  aliases : Buckets
+  gates : Buckets
+
+def inputsMatch (y z : Lit) (q : Tri) :=
+  (same q.y y && same q.z z) || (same q.y z && same q.z y)
+
+def mergeGate (t : Buckets) (s : Gates) (g : Tri) : Gates :=
+  if defines t g then
+    let y := reprL s.aliases (neg g.y)
+    let z := reprL s.aliases (neg g.z)
+    let slot := ((key y + key z)*31 + key y * key z) % s.gates.size
+    match (fetch s.gates slot).find? (inputsMatch y z) with
+    | none => ⟨s.aliases, putT s.gates slot ⟨g.x,y,z⟩⟩
+    | some q =>
+      let r := putT s.aliases (key g.x) ⟨g.x,q.x,q.x⟩
+      ⟨putT r (key (neg g.x)) ⟨neg g.x,neg q.x,neg q.x⟩,s.gates⟩
+  else s
+
+-- Two clauses force contradictory values if x is true.
+def blockedL (t r : Buckets) (x : Lit) :=
+  (fetch t (key (neg x))).any fun g =>
+    same g.x (neg x) && same (reprL r g.y) (reprL r g.z) &&
+    (hasFact t (neg x) (neg g.y) (neg g.z) || hasFact t (neg x) (neg g.z) (neg g.y))
+
+def gateCheck (n : Nat) (f : CNF) :=
+  let empty : Buckets := Array.replicate (2*n+2) []
+  let t := f.foldl addFacts empty
+  let defs := f.foldl (definitions t) empty
+  let work := roots f []
+  let order := schedule defs (Array.replicate (2*n+2) false) work [] (work.length+3*n+4)
+  let s := order.foldl (mergeGate t) (Gates.mk empty empty)
+  f.any fun c => c.all (blockedL t s.aliases)
+
+def circuitShape (f : CNF) :=
+  f.all (fun c => c.length >= 2) && f.any (fun c => c.length > 3) &&
+    (f.filter (fun c => c.length > 3)).length == 1
+
 def cdSolve (n : Nat) (f : CNF) :=
   let s : StateC := ⟨#[],Array.replicate (2*n+2) [],Array.replicate (n+1) 0,[],[],0,0,[],
     Array.replicate (n+1) 0,⟨[],0,0,0⟩,Array.replicate (n+1) 0,f,[],[],0⟩
-  cdLoop f (initC s f) 100000000
+  if circuitShape f && gateCheck n f then 2 else cdLoop f (initC s f) 100000000
 
 #zempic cdSolve to "build/sat/Search.hs"
 

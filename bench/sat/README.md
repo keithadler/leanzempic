@@ -11,31 +11,30 @@ were submitted to each of four solvers. This comparison covers that track only.
 
 | Engine | SAT | UNSAT | Solved | Timeout | Unknown | Error | Shared median (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Lean | 36 | 20 | 56 | 127 | 0 | 0 | 30.91 |
-| Leanzempic | 44 | 23 | 67 | 116 | 0 | 0 | 31.64 |
-| Haskell | 41 | 16 | 57 | 126 | 0 | 0 | 31.93 |
-| MiniSat | 59 | 61 | 120 | 63 | 0 | 0 | 5.39 |
+| Lean | 36 | 68 | 104 | 79 | 0 | 0 | 36.09 |
+| Leanzempic | 43 | 70 | 113 | 70 | 0 | 0 | 51.14 |
+| Haskell | 40 | 64 | 104 | 79 | 0 | 0 | 56.53 |
+| MiniSat | 57 | 59 | 116 | 67 | 0 | 0 | 8.05 |
 
-All four engines finished 51 of the same instances. All overlapping verdicts agreed.
-The [previous run](first-uip.csv) already included first-UIP learning, VSIDS
-and adaptive restarts. The [original decision-cut run](decision-cut.csv)
-is also available. The table below compares the current search with the
-previous run on matching input hashes. MiniSat did not change between runs.
+The shared median covers the 74 inputs that all four engines solved.
+Leanzempic solved 43 SAT and 70 UNSAT instances. It shared 88 solves with
+MiniSat, finished 25 that MiniSat missed and missed 28 that MiniSat finished.
+All overlapping verdicts agreed.
 
 | Engine | Before | Now | Gained | Lost |
 |---|---:|---:|---:|---:|
-| Lean | 48 | 56 | 10 | 2 |
-| Leanzempic | 55 | 67 | 13 | 1 |
-| Haskell | 43 | 57 | 14 | 0 |
-| MiniSat | 117 | 120 | 3 | 0 |
+| Lean | 56 | 104 | 48 | 0 |
+| Leanzempic | 67 | 113 | 48 | 2 |
+| Haskell | 57 | 104 | 48 | 1 |
+| MiniSat | 120 | 116 | 1 | 5 |
 
-Leanzempic gained 13 solves and lost one. On the 41 inputs all four engines
-finished in both runs, its median was essentially unchanged (20.20 → 20.23 ms).
-The 51 shared solves this time include ten additional inputs.
-
-Leanzempic and native Lean both lost `fpga_routing-example2_gr_rcs_w5`.
-Native Lean also lost `ca128`. Each missed deadline persisted in three
-isolated one-second retries, excluded from the table.
+The [previous run](phase.csv) included phase saving, database reduction and
+ranked selection. The comparison checks input hashes and answers before
+counting gains. All 48 gains for Leanzempic were in the `rand_net` family.
+The two lost solves were `ca064` and `fpga_routing-9symml_gr_2pin_w6`.
+On the 51 problems all four finished in both runs, Leanzempic's median
+changed from 31.64 to 31.17 ms. MiniSat was unchanged, and its solve count
+also varied. The three-solve gap is sensitive to the one-second cutoff.
 
 Shared median is the median end-to-end time on instances all four solved.
 It excludes timeouts. Solved count is the primary comparison. Each instance
@@ -45,6 +44,24 @@ rotating launch order. Times include startup, parsing, search, validation where
 implemented and exit. They exclude archive processing. These measurements are
 sensitive to contention and differ from the earlier serial DPLL sample.
 A timeout provides no verdict.
+
+## Verified circuit preprocessing
+
+Before CDCL, all three implementations try structural hashing on formulas
+with no unit or empty clauses and exactly one clause longer than three
+literals. The check uses the formula alone. It recognizes a signed AND gate
+from one ternary clause and two binary clauses. Gates with matching inputs
+in either order have equivalent outputs. Hash collisions alone never merge
+two gates. The checker uses pairs of clauses to show that setting an output
+selector to true would require two equivalent signals to disagree. If every
+literal of a clause is impossible, the formula is unsatisfiable. Otherwise
+the original CDCL search runs on the unmodified formula.
+
+[Sound.lean](Sound.lean) proves `Circuit.gateSound` and incorporates it into
+`cdSolve_sound`. The proof checks logical consequences independently of the
+gate traversal order. The handwritten Haskell port uses ordered maps and sets.
+Sixteen shuffled circuit tests compare all four engines with exhaustive truth
+tables, including removal of each required clause in turn.
 
 ## Search and verification
 

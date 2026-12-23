@@ -46,3 +46,22 @@ for holes in [3,4,5]:
         for e in commands:
             assert attempt(e,path)[1]==('SAT' if holes==pigeons else 'UNSAT'), (e,holes,pigeons)
 print('Six pigeonhole cases passed on all four engines')
+
+# Two ANDs with swapped inputs must agree. Each output selector
+# requires a disagreement. Dropping any gate clause permits a model.
+gates = [[3,-1,-2],[-3,1],[-3,2],[4,-2,-1],[-4,2],[-4,1]]
+selectors = [[5,6,7,8]] + [c for x in range(5,9) for c in ([-x,3,4],[-x,-4,-3])]
+network = gates + selectors
+for missing in range(-1,len(network)):
+    signs = [rng.choice([-1,1]) for _ in range(9)]
+    cs = [[signs[abs(l)]*l for l in c] for i,c in enumerate(network) if i != missing]
+    rng.shuffle(cs)
+    for c in cs:
+        rng.shuffle(c)
+    sat = any(all(any(a[abs(x)-1] == (x>0) for x in c) for c in cs)
+              for a in product([False,True],repeat=8))
+    assert sat == (missing != -1)
+    prepare((f'p cnf 8 {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
+    for e in commands:
+        assert attempt(e,path)[1]==('SAT' if sat else 'UNSAT'), (e,cs)
+print('16 shuffled circuit and missing-clause tests passed on all four engines')

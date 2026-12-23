@@ -3,6 +3,8 @@ module Manual (solve) where
 import Data.List (nub,find,foldl')
 import qualified Data.IntMap.Strict as M
 import Numeric.Natural
+import qualified Data.Map.Strict as Map
+import qualified Data.IntSet as I
 
 type Clause = [Int]
 type Entry = (Int,Int,Int)
@@ -78,7 +80,38 @@ maintain s i oldSize ds
 replay original s i = null (foldl' step original (reverse (steps s)) M.! i)
   where step m (a,b,p) = M.insert (M.size m+1) (resolve (m M.! a) (m M.! b) p) m
 
+-- Signed AND recognition and congruence closure in dependency order.
+gateCheck :: [Clause] -> Bool
+gateCheck f = all ((>=2).length) f && length (filter ((>3).length) f)==1
+              && any (all blocked) f
+  where
+    rotate [x,y] = [(x,y,y),(y,x,x)]
+    rotate [x,y,z] = [(x,y,z),(y,z,x),(z,x,y)]
+    rotate _ = []
+    facts = M.fromListWith (++) [(x,[(y,z)]) | c<-f,(x,y,z)<-rotate c]
+    bucket x = M.findWithDefault [] x facts
+    binary x y = (y,y) `elem` bucket x
+    defs = M.fromList [(abs x,(x,-y,-z)) | c@[_,_,_]<-f,(x,y,z)<-rotate c,
+                       binary (-x) (-y),binary (-x) (-z)]
+    walk st@(!seen,!out) v
+      | I.member v seen = st
+      | Just g@(_,a,b) <- M.lookup v defs =
+          let (seen',out')=walk (walk (I.insert v seen,out) (abs a)) (abs b)
+          in (seen',g:out')
+      | otherwise = st
+    order = reverse (snd (foldl' walk (I.empty,[]) (reverse (map abs (concat f)))))
+    rep r x = M.findWithDefault x x r
+    merge (!r,!m) (x,y,z) =
+      let a=rep r y; b=rep r z; k=(min a b,max a b)
+      in case Map.lookup k m of
+        Nothing -> (r,Map.insert k x m)
+        Just q -> (M.insert (-x) (-q) (M.insert x q r),m)
+    aliases = fst (foldl' merge (M.empty,Map.empty) order)
+    blocked x = any (\(y,z) -> rep aliases y==rep aliases z &&
+                   ((-y,-z) `elem` bucket (-x) || (-z,-y) `elem` bucket (-x))) (bucket (-x))
+
 solve :: [Clause] -> Natural
+solve f | gateCheck f = 2
 solve f = go (100000000::Int) initial where
   original=M.fromDistinctAscList (zip [1..] f)
   start=S (M.map nub original) M.empty M.empty [] [] 0 0 [] M.empty [] 0 0 0 M.empty f [] [] 0

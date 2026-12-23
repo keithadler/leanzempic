@@ -100,8 +100,160 @@ theorem loopSound (f : CNF) (s : StateC) (n : Nat) : SoundC f (cdLoop f s n) := 
         · apply validSound
         · apply ih
 
-theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) :=
-  loopSound _ _ _
+namespace Circuit
+
+def Known (p : Tri → Prop) (t : Buckets) := ∀ i g, g ∈ fetch t i → p g
+
+theorem initK (p : Tri → Prop) (n : Nat) : Known p (Array.replicate n []) := by
+  intro i g h
+  unfold fetch at h
+  split at h
+  · rename_i hi
+    rw [getElem!_pos (Array.replicate n ([] : List Tri)) i hi] at h
+    simp at h
+  · simp at h
+
+theorem putK {p : Tri → Prop} {t : Buckets} (ok : Known p t) (j : Nat)
+    (g : Tri) (hg : p g) : Known p (putT t j g) := by
+  unfold putT
+  split
+  · rename_i hj
+    intro i x hx
+    rw [Array.set!_eq_setIfInBounds] at hx
+    unfold fetch at hx
+    split at hx
+    · rename_i hi
+      have h : i < t.size := by simpa using hi
+      rw [getElem!_pos (t.setIfInBounds j (g :: t[j]!)) i hi,Array.getElem_setIfInBounds h] at hx
+      apply Or.elim (show x = g ∨ x ∈ fetch t i from by
+        unfold fetch
+        rw [ite_eq_left h,getElem!_pos t i h]
+        split at hx
+        · rename_i e
+          subst j
+          simpa [getElem!_pos t i h] using hx
+        · exact Or.inr hx)
+      · exact fun e => e.symm ▸ hg
+      · exact ok i x
+    · simp at hx
+  · exact ok
+
+variable (a : Nat → Bool)
+def V (l : Lit) := a l.v = l.b
+@[simp] theorem vneg (x : Lit) : V a (neg x) ↔ ¬ V a x := by
+  simp [V,neg]; cases a x.v <;> cases x.b <;> decide
+theorem eqLit {x y : Lit} (h : same x y = true) : x = y := by
+  cases x; cases y; simp [same] at h; simp [h]
+
+def Fact (g : Tri) := V a g.x ∨ V a g.y ∨ V a g.z
+def Alias (g : Tri) := V a g.x ↔ V a g.y
+def Gate (g : Tri) := V a g.x ↔ V a g.y ∧ V a g.z
+
+theorem indexK (f : CNF) (t : Buckets) (ok : Known (Fact a) t)
+    (m : Model a f) : Known (Fact a) (f.foldl addFacts t) := by
+  induction f generalizing t with
+  | nil => exact ok
+  | cons c cs ih =>
+    apply ih _ _ (fun d hd => m d (by simp [hd]))
+    have h := m c (by simp)
+    match c with
+    | [] | [_] | _ :: _ :: _ :: _ :: _ => exact ok
+    | [x,y] =>
+      simp [Good] at h
+      apply putK (putK ok _ _ _) <;> simp [Fact,V] <;> grind only
+    | [x,y,z] =>
+      simp [Good] at h
+      apply putK (putK (putK ok _ _ _) _ _ _) <;> simp [Fact,V] <;> grind only
+
+variable {t : Buckets}
+theorem factK (ok : Known (Fact a) t) {x y z : Lit}
+    (h : hasFact t x y z = true) : V a x ∨ V a y ∨ V a z := by
+  obtain ⟨g,hm,e⟩ := List.any_eq_true.mp h
+  simp only [Bool.and_eq_true] at e
+  rw [← eqLit e.1.1,← eqLit e.1.2,← eqLit e.2]
+  exact ok _ _ hm
+
+theorem defK (ok : Known (Fact a) t) (g : Tri) (h : defines t g = true) :
+    V a g.x ↔ V a (neg g.y) ∧ V a (neg g.z) := by
+  simp only [defines,Bool.and_eq_true] at h
+  have h1 := factK a ok h.1.1
+  have h2 := factK a ok h.1.2
+  have h3 := factK a ok h.2
+  simp only [vneg] at *
+  grind only
+
+theorem reprK (ok : Known (Alias a) t) (l : Lit) : V a (reprL t l) ↔ V a l := by
+  unfold reprL
+  split
+  · rfl
+  · rename_i p hp
+    have he := List.find?_some hp
+    have eq : p.x = l := eqLit he
+    exact (ok _ _ (List.mem_of_find?_eq_some hp)).symm.trans (by rw [eq])
+
+def Inv (s : Gates) := Known (Alias a) s.aliases ∧ Known (Gate a) s.gates
+
+theorem mergeK (ok : Known (Fact a) t) (s : Gates) (g : Tri) (inv : Inv a s) :
+    Inv a (mergeGate t s g) := by
+  unfold mergeGate
+  split
+  · rename_i hg
+    have hx := defK a ok g hg
+    have hy := reprK a inv.1 (neg g.y)
+    have hz := reprK a inv.1 (neg g.z)
+    dsimp only
+    split
+    · refine ⟨inv.1,putK inv.2 _ _ ?_⟩
+      simp only [Gate,hy,hz,hx]
+    · rename_i q hq
+      have h1 : Gate a q := inv.2 _ _ (List.mem_of_find?_eq_some hq)
+      have h2 := List.find?_some hq
+      simp only [inputsMatch,Bool.or_eq_true,Bool.and_eq_true] at h2
+      have e : V a g.x ↔ V a q.x := by
+        unfold Gate at h1
+        rcases h2 with h | h <;> rw [eqLit h.1,eqLit h.2,hy,hz] at h1 <;> grind only
+      refine ⟨putK (putK inv.1 _ ⟨g.x,q.x,q.x⟩ e) _ _ ?_,inv.2⟩
+      simp only [Alias,vneg,e]
+  · exact inv
+
+theorem foldK (ok : Known (Fact a) t) (s : Gates) (inv : Inv a s) (gs : List Tri) :
+    Inv a (gs.foldl (mergeGate t) s) := by
+  induction gs generalizing s with
+  | nil => exact inv
+  | cons g gs ih => exact ih _ (mergeK a ok s g inv)
+
+theorem blockK (ok : Known (Fact a) t) {r : Buckets} (hr : Known (Alias a) r)
+    (x : Lit) (h : blockedL t r x = true) : ¬ V a x := by
+  obtain ⟨g,hm,e⟩ := List.any_eq_true.mp h
+  have h1 := ok _ _ hm
+  simp only [Bool.and_eq_true,Bool.or_eq_true] at e
+  have he := reprK a hr g.y
+  rw [eqLit e.1.2,reprK a hr] at he
+  unfold Fact at h1
+  rw [eqLit e.1.1,vneg] at h1
+  rcases e.2 with h | h <;> have h2 := factK a ok h <;> simp only [vneg] at h2 <;> grind only
+
+theorem gateSound (n : Nat) (f : CNF) (h : gateCheck n f = true) : ¬ ∃ a, Model a f := by
+  rintro ⟨v,hv⟩
+  have ok := indexK v f _ (initK _ (2*n+2)) hv
+  let empty : Buckets := Array.replicate (2*n+2) []
+  have inv : Inv v ⟨empty,empty⟩ := ⟨initK _ _,initK _ _⟩
+  unfold gateCheck at h
+  dsimp only at h
+  obtain ⟨c,hc,allc⟩ := List.any_eq_true.mp h
+  obtain ⟨l,hl,el⟩ := hv c hc
+  exact blockK v ok (foldK v ok _ inv _).1 l (List.all_eq_true.mp allc l hl) el
+
+end Circuit
+
+theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) := by
+  unfold cdSolve
+  dsimp only
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true] at h
+    exact ⟨by simp, fun _ => Circuit.gateSound n f h.2⟩
+  · apply loopSound
 
 #print axioms cdSolve_sound
 

@@ -11,23 +11,23 @@
 <text x="835" y="116" font-size="16">Solved</text>
 <text x="36" y="162" font-size="18">Leanzempic</text>
 <rect x="228" y="143" width="549" height="25" rx="4" fill="#283954"/>
-<rect x="228" y="143" width="201" height="25" rx="4" fill="#36d4bf"/>
-<path d="M393 139v33" stroke="white" stroke-width="3"/>
-<text x="835" y="162" font-size="18">67 / 183</text>
+<rect x="228" y="143" width="339" height="25" rx="4" fill="#36d4bf"/>
+<path d="M429 139v33" stroke="white" stroke-width="3"/>
+<text x="835" y="162" font-size="18">113 / 183</text>
 <text x="36" y="214" font-size="18">Native Lean</text>
 <rect x="228" y="195" width="549" height="25" rx="4" fill="#283954"/>
-<rect x="228" y="195" width="168" height="25" rx="4" fill="#36d4bf"/>
-<path d="M372 191v33" stroke="white" stroke-width="3"/>
-<text x="835" y="214" font-size="18">56 / 183</text>
+<rect x="228" y="195" width="312" height="25" rx="4" fill="#36d4bf"/>
+<path d="M396 191v33" stroke="white" stroke-width="3"/>
+<text x="835" y="214" font-size="18">104 / 183</text>
 <text x="36" y="266" font-size="18">Handwritten Haskell</text>
 <rect x="228" y="247" width="549" height="25" rx="4" fill="#283954"/>
-<rect x="228" y="247" width="171" height="25" rx="4" fill="#36d4bf"/>
-<path d="M357 243v33" stroke="white" stroke-width="3"/>
-<text x="835" y="266" font-size="18">57 / 183</text>
+<rect x="228" y="247" width="312" height="25" rx="4" fill="#36d4bf"/>
+<path d="M399 243v33" stroke="white" stroke-width="3"/>
+<text x="835" y="266" font-size="18">104 / 183</text>
 <text x="36" y="318" font-size="18">MiniSat</text>
 <rect x="228" y="299" width="549" height="25" rx="4" fill="#283954"/>
-<rect x="228" y="299" width="360" height="25" rx="4" fill="#36d4bf"/>
-<path d="M579 295v33" stroke="white" stroke-width="3"/>
-<text x="835" y="318" font-size="18">120 / 183</text>
-<text x="36" y="384" font-size="16" fill="#bac9df">Clause reduction, phase saving and ranked selection · MiniSat unchanged in both runs</text>
+<rect x="228" y="299" width="348" height="25" rx="4" fill="#36d4bf"/>
+<path d="M588 295v33" stroke="white" stroke-width="3"/>
+<text x="835" y="318" font-size="18">116 / 183</text>
+<text x="36" y="384" font-size="16" fill="#bac9df">Structural hashing of Boolean gates · MiniSat unchanged in both runs</text>
 </g></svg>
