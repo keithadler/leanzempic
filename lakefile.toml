@@ -96,3 +96,17 @@ srcDir = "bench/termination"
 name = "fullcheck"
 root = "Full"
 srcDir = "bench/termination"
+
+[[lean_exe]]
+name = "satbench"
+root = "Dpll"
+srcDir = "bench/sat"
+
+[[lean_exe]]
+name = "cdcl"
+root = "Cdcl"
+srcDir = "bench/sat"
+
+[[lean_lib]]
+name = "SatBench"
+srcDir = "bench/sat"

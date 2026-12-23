@@ -1,0 +1,48 @@
+"""Compare the executable boundaries with exhaustive truth tables."""
+from itertools import product
+from random import Random
+from run import d, prepare, commands as baseline, run
+from full import commands, attempt
+
+# Allow first-launch overhead before applying the one-second deadline.
+warm = d/"warm.cnf"
+warm.write_text("p cnf 1 1\n1 0\n")
+for engine in commands:
+    attempt(engine,warm)
+    run(engine,warm)
+
+rng = Random(846)
+cases = [[], [[]], [[1,-1]], [[1],[-1]], [[1,1],[-1]], [[1,2],[-1,2],[1,-2],[-1,-2]]]
+for _ in range(58):
+    cases.append([[rng.choice([-1,1])*rng.randint(1,4) for _ in range(rng.randint(1,3))]
+                  for _ in range(rng.randint(1,18))])
+# Level 3 forces opposite values of 4. Resolving yields (-1 or -3),
+# so the solver should skip the irrelevant decision at level 2.
+cases.extend([[[1,5],[2,5],[3,5],[-1,-3,4],[-1,-3,-4]],
+              [[1,2,3,4],[-1],[-2],[-3]], [[1,2,3,4],[-1],[-2],[-3],[-4]],
+              [[1,1,-1],[1,1],[-1,-1]]])
+for cs in cases:
+    n=max([4]+[abs(x) for c in cs for x in c])
+    sat = any(all(any(a[abs(x)-1] == (x>0) for x in c) for c in cs)
+              for a in product([False,True],repeat=n))
+    path = d/'test.cnf'
+    prepare((f'p cnf {n} {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
+    expected='SAT' if sat else 'UNSAT'
+    for e in commands:
+        assert attempt(e,path)[1]==expected, (e,cs)
+    for e in baseline:
+        if e!='MiniSat':
+            assert run(e,path)[0]==expected, (e,cs)
+print(len(cases),'truth-table cases passed on CDCL, baseline DPLL and MiniSat')
+
+# Force repeated conflicts beyond the tiny truth tables. Each pigeon
+# needs a hole and no hole may be shared by two different pigeons.
+for holes in [3,4,5]:
+    for pigeons in [holes,holes+1]:
+        ids = [[1+i*holes+j for j in range(holes)] for i in range(pigeons)]
+        cs = ids + [[-ids[i][j],-ids[k][j]] for i in range(pigeons)
+                    for k in range(i) for j in range(holes)]
+        prepare((f'p cnf {holes*pigeons} {len(cs)}\n'+''.join(' '.join(map(str,c+[0]))+'\n' for c in cs)).encode(),path)
+        for e in commands:
+            assert attempt(e,path)[1]==('SAT' if holes==pigeons else 'UNSAT'), (e,holes,pigeons)
+print('Six pigeonhole cases passed on all four engines')

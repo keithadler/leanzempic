@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 416" width="960" height="416">
+<title>SAT Competition 2002 industrial instances solved before and after the search changes</title>
+<rect width="960" height="416" rx="14" fill="#101b2c"/>
+<g font-family="Helvetica,Arial,sans-serif" fill="#f1f5f9">
+<text x="36" y="46" font-size="26" font-weight="bold">SAT Competition 2002 · Industrial track</text>
+<text x="36" y="77" font-size="17" fill="#bac9df">183 instances · One second per solver · Four concurrent processes</text>
+<rect x="228" y="103" width="14" height="14" fill="#36d4bf"/>
+<text x="252" y="116" font-size="16">Current run</text>
+<path d="M408 102v17" stroke="white" stroke-width="3"/>
+<text x="422" y="116" font-size="16">Previous run</text>
+<text x="835" y="116" font-size="16">Solved</text>
+<text x="36" y="162" font-size="18">Leanzempic</text>
+<rect x="228" y="143" width="549" height="25" rx="4" fill="#283954"/>
+<rect x="228" y="143" width="201" height="25" rx="4" fill="#36d4bf"/>
+<path d="M393 139v33" stroke="white" stroke-width="3"/>
+<text x="835" y="162" font-size="18">67 / 183</text>
+<text x="36" y="214" font-size="18">Native Lean</text>
+<rect x="228" y="195" width="549" height="25" rx="4" fill="#283954"/>
+<rect x="228" y="195" width="168" height="25" rx="4" fill="#36d4bf"/>
+<path d="M372 191v33" stroke="white" stroke-width="3"/>
+<text x="835" y="214" font-size="18">56 / 183</text>
+<text x="36" y="266" font-size="18">Handwritten Haskell</text>
+<rect x="228" y="247" width="549" height="25" rx="4" fill="#283954"/>
+<rect x="228" y="247" width="171" height="25" rx="4" fill="#36d4bf"/>
+<path d="M357 243v33" stroke="white" stroke-width="3"/>
+<text x="835" y="266" font-size="18">57 / 183</text>
+<text x="36" y="318" font-size="18">MiniSat</text>
+<rect x="228" y="299" width="549" height="25" rx="4" fill="#283954"/>
+<rect x="228" y="299" width="360" height="25" rx="4" fill="#36d4bf"/>
+<path d="M579 295v33" stroke="white" stroke-width="3"/>
+<text x="835" y="318" font-size="18">120 / 183</text>
+<text x="36" y="384" font-size="16" fill="#bac9df">Clause reduction, phase saving and ranked selection · MiniSat unchanged in both runs</text>
+</g></svg>

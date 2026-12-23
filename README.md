@@ -9,6 +9,19 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 * Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.36.0
   and GHC 9.14.1. CI runs the 52-program garden subset on both platforms.
 
+### Verified SAT solving on industrial problems
+
+Leanzempic solved **67 of 183** SAT Competition 2002 industrial problems,
+up from 55. It gained 13 solves and lost one after adding clause database
+reduction, phase saving and ranked variable selection. Native Lean solved 56,
+handwritten Haskell 57 and MiniSat 120.
+
+![Industrial SAT problems solved in the current and previous runs](bench/sat/coverage.svg)
+
+Each input ran once per solver, with four concurrent processes and a one-second
+limit including startup and parsing. All overlapping verdicts agreed.
+[See the Lean soundness proof, raw results and reproduction steps](bench/sat/README.md).
+
 ### Checking termination on real competition problems
 
 On all **1,658 TPDB standard string rewriting systems**, native Lean, Leanzempic and
