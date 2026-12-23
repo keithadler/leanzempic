@@ -21,6 +21,15 @@ Each input ran once per solver, with six concurrent processes and a one-second
 limit including startup and parsing. The previous run used four processes.
 [See the Lean soundness proof, raw results and reproduction steps](bench/sat/README.md).
 
+### Checking UNSAT proofs against Tenet-SAT
+
+In a [separate proof-checking benchmark](bench/sat/LRAT.md), an experimental
+Lean RUP checker compiled with Leanzempic and Tenet-SAT both verified all
+81 CaDiCaL proofs. Tenet-SAT took 6.26 seconds in total and Leanzempic
+took 15.02 seconds. Leanzempic had the lower median for proofs under 1 MB.
+
+![Median proof-checking time by file size for Leanzempic and Tenet-SAT](bench/sat/lrat.svg)
+
 ### Checking termination on real competition problems
 
 On all **1,658 TPDB standard string rewriting systems**, native Lean, Leanzempic and

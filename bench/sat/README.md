@@ -5,6 +5,8 @@
 All 183 formulas from the [SAT Competition 2002 industrial archive](https://zenodo.org/records/11579848)
 were submitted to each of six solvers. This comparison covers that track only.
 
+[Separate Tenet-SAT comparison](LRAT.md) measures checking existing UNSAT proofs.
+
 ## Results
 
 ![Solved before and after the search changes](coverage.svg)
