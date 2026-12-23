@@ -11,15 +11,19 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 ### Verified SAT solving on industrial problems
 
-Leanzempic solved **135 of 183** SAT Competition 2002 industrial problems.
-Native Lean solved 120, handwritten Haskell 121, MiniSat 118, CaDiCaL 132
-and Kissat 142. All overlapping verdicts agreed.
+Leanzempic solved **147 of 183** SAT Competition 2002 industrial problems
+in the ten-second benchmark, up from 140. It finished third behind Kissat
+(166) and CaDiCaL (162). Native Lean solved 144, MiniSat 142 and
+handwritten Haskell 132. All overlapping answers agreed, and exact
+arithmetic confirmed all 147 Leanzempic decisions.
 
-![Industrial SAT problems solved in the current and previous runs](bench/sat/coverage.svg)
+![Industrial SAT solve counts at ten seconds per problem](bench/sat/coverage-10s.svg)
 
-Each input ran once per solver, with six concurrent processes and a one-second
-limit including startup and parsing. The previous run used four processes.
-[See the Lean soundness proof, raw results and reproduction steps](bench/sat/README.md).
+Each solver ran once per input. All six launched together and the limit
+included startup and parsing. The new search kept all 140 previous solves.
+On the 101 inputs everyone solved in both runs, Leanzempic’s median rose
+from 57.77 ms to 66.22 ms.
+[See the proof, raw results, previous one-second runs and reproduction steps](bench/sat/README.md).
 
 ### Checking UNSAT proofs against Tenet-SAT
 

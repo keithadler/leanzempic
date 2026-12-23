@@ -1,5 +1,5 @@
-"""One matched wave of six processes per instance, each with a 1s limit."""
-import csv, hashlib, subprocess, time
+"""One matched wave of six processes per instance, defaulting to one second each."""
+import argparse, csv, hashlib, subprocess, time
 from concurrent.futures import ThreadPoolExecutor
 from run import d, commands as baseline
 commands=baseline.copy()
@@ -10,10 +10,10 @@ commands.update(Lean=['.lake/build/bin/cdcl'],Leanzempic=[d/'cdcheck','generated
 external={'CaDiCaL':['cadical','-q','-n'], 'Kissat':['kissat','-q','-n']}
 commands.update(external)
 
-def attempt(engine,path):
+def attempt(engine,path,seconds=1):
     start=time.perf_counter_ns()
     try:
-        p=subprocess.run(commands[engine]+[path],capture_output=True,timeout=1)
+        p=subprocess.run(commands[engine]+[path],capture_output=True,timeout=seconds)
     except subprocess.TimeoutExpired:
         return engine,'timeout',''
     ms=round((time.perf_counter_ns()-start)/1e6,3)
@@ -29,6 +29,12 @@ def attempt(engine,path):
     return engine,'error',ms
 
 if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seconds", type=int, default=1)
+    args = parser.parse_args()
+    if args.seconds < 1:
+        parser.error("--seconds must be positive")
+    output = d / ("full.csv" if args.seconds == 1 else f"full-{args.seconds}s.csv")
     for name,cmd in external.items():
         version=subprocess.check_output([cmd[0],'--version'],text=True).strip()
         print(name,version,flush=True)
@@ -39,14 +45,14 @@ if __name__=='__main__':
         assert attempt(engine,warm)[1]=='SAT'
     rows=list(csv.reader(open(d/'manifest.csv')))
     assert len(rows)==183 and len(set(r[0] for r in rows))==183
-    with ThreadPoolExecutor(len(commands)) as pool, open(d/'full.csv','w') as out:
+    with ThreadPoolExecutor(len(commands)) as pool, open(output,'w') as out:
         w=csv.writer(out,lineterminator='\n')
         w.writerow(['instance','vars','clauses','sha256','engine','answer','ms'])
         for i,row in enumerate(sorted(rows,key=lambda r:int(r[2]))):
             path=d/row[0]
             assert hashlib.sha256(path.read_bytes()).hexdigest()==row[3]
             es=list(commands)
-            jobs=[pool.submit(attempt,e,path) for e in es[i%len(es):]+es[:i%len(es)]]
+            jobs=[pool.submit(attempt,e,path,args.seconds) for e in es[i%len(es):]+es[:i%len(es)]]
             results=[j.result() for j in jobs]
             for result in results:
                 w.writerow(row+list(result))

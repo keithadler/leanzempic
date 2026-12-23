@@ -81,3 +81,29 @@ for missing in range(-1,len(php)):
     for e in commands:
         assert attempt(e,path)[1]==('UNSAT' if missing<0 else 'SAT'), (e,cs)
 print('23 signed counting cases passed on all six engines')
+
+# Force preprocessing with a unit on a separate variable. Compare against
+# exhaustive enumeration of the unconstrained variables, including signs,
+# duplicate literals, tautologies, unit chains and both model extensions.
+rng = Random(5917)
+cases = [
+    [[1, 2], [-1, 3], [-2], [-3]],
+    [[1, 2], [-1, 3], [-2], [3]],
+    [[1], [-1, 2], [-2, 3], [-3, 4], [-4]],
+    [[1, -1], [1, 1], [-1, 2], [-2, 3]],
+]
+for _ in range(60):
+    cases.append([[rng.choice([-1, 1]) * rng.randint(1, 6)
+                   for _ in range(rng.randint(2, 4))]
+                  for _ in range(rng.randint(10, 36))])
+for cs in cases:
+    sat = any(all(any(a[abs(x)-1] == (x > 0) for x in c) for c in cs)
+              for a in product([False, True], repeat=6))
+    formula = [[7]] + cs
+    path = d / 'test.cnf'
+    text = f'p cnf 7 {len(formula)}\n' + ''.join(
+        ' '.join(map(str, c+[0]))+'\n' for c in formula)
+    prepare(text.encode(), path)
+    for e in ['Lean', 'Leanzempic']:
+        assert attempt(e, path)[1] == ('SAT' if sat else 'UNSAT'), (e, formula)
+print(len(cases), 'unit and elimination cases passed on native and generated Lean')

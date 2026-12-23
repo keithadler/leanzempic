@@ -94,7 +94,134 @@ theorem validSound (f : CNF) (a : Array Nat) (ss : List Step) (i : Nat) (b : Boo
       simp [hf] at h
     · simp
 
-theorem loopSound (f : CNF) (s : StateC) (n : Nat) : SoundC f (cdLoop f s n) := by
+namespace Propagation
+
+-- A true literal cannot be marked permanently or at a live timestamp.
+def Safe (a : Nat → Bool) (k : Nat) (m : Array Nat) :=
+  ∀ x : Lit, a x.v = x.b → m[key x]?.getD 0 ≠ 1 ∧ m[key x]?.getD 0 < k
+
+variable {a : Nat → Bool} {m : Array Nat} {k s : Nat} {x : Lit}
+
+theorem mark (ok : Safe a k m) (h : a x.v ≠ x.b ∨ (s ≠ 1 ∧ s < k)) :
+    Safe a k (setFlag m s x) := by
+  unfold setFlag
+  split
+  · rename_i hx
+    intro l hl
+    rw [Array.set!_eq_setIfInBounds, Array.setIfInBounds_def, dite_eq_left hx]
+    by_cases e : key x = key l
+    · have eq : x = l := by
+        cases x with | mk i b =>
+          cases l with | mk j d =>
+            cases b <;> cases d <;> simp [key] at e ⊢ <;> omega
+      subst l
+      simpa [hx] using h.resolve_left (fun hn => hn hl)
+    · simpa [Array.getElem?_set, e, Ne.symm e] using ok l hl
+  · exact ok
+
+theorem forced {t : CheckDB} {i : Nat}
+    (db : ∀ c ∈ t.db, Good a c) (ok : Safe a k t.marks)
+    (live : s = 1 ∨ k ≤ s) (h : implied t s x i = true) : a (neg x).v ≠ (neg x).b := by
+  obtain ⟨l,hl,el⟩ := getGood a t.db db i
+  have f := List.all_eq_true.mp h l hl
+  rcases Bool.or_eq_true_iff.mp f with e|e
+  · have eq : x = l := by cases x; cases l; simp [same] at e; simp [e]
+    subst l
+    simp [neg,el]
+  · have u := ok l el
+    simp [flagged] at e
+    omega
+
+theorem assumeSafe (t : CheckDB) (c : Clause) (ok : Safe a k t.marks)
+    (h : ¬Good a c ∨ (s ≠ 1 ∧ s < k)) :
+    (assumptions t s c).db = t.db ∧ Safe a k (assumptions t s c).marks := by
+  induction c generalizing t with
+  | nil => exact ⟨rfl,ok⟩
+  | cons l ls ih =>
+    rw [assumptions]
+    apply ih
+    · apply mark ok
+      exact h.imp_left fun hn e => hn ⟨l,by simp,e⟩
+    · exact h.imp_left fun hn ⟨x,hx,e⟩ => hn ⟨x,List.mem_cons_of_mem _ hx,e⟩
+
+theorem chainSafe (t u : CheckDB) (hs : List Imp)
+    (db : ∀ c ∈ t.db, Good a c) (ok : Safe a k t.marks)
+    (tag : k ≤ s ∨ (s ≠ 1 ∧ s < k))
+    (h : propagateProof t s hs = some u) :
+    u.db = t.db ∧ Safe a k u.marks := by
+  induction hs generalizing t with
+  | nil => simp [propagateProof] at h; subst u; exact ⟨rfl,ok⟩
+  | cons p ps ih =>
+    obtain ⟨x,i⟩ := p
+    rw [propagateProof] at h
+    split at h
+    · rename_i he
+      exact ih {t with marks := setFlag t.marks s (neg x)} db (mark ok (tag.imp_left fun e => forced db ok (.inr e) he)) h
+    · contradiction
+
+theorem logSound (t : CheckDB) (rs : List Evidence) (db : ∀ c ∈ t.db, Good a c)
+    (ok : Safe a (t.db.size+2) t.marks) : checkLog t rs = false := by
+  induction rs generalizing t with
+  | nil => rfl
+  | cons r rs ih =>
+    cases r with
+    | root x i =>
+      rw [checkLog]
+      cases he : implied t 1 x i with
+      | false => rfl
+      | true =>
+        simp only [Bool.true_and]
+        exact ih _ db (mark ok (.inl (forced db ok (.inl rfl) he)))
+    | learn c hs i =>
+      rw [checkLog]
+      split
+      · rfl
+      · rename_i u hu
+        cases hf : (lookup u.db i).all (flagged u.marks (t.db.size+2)) with
+        | false => rfl
+        | true =>
+          have good : Good a c := by
+            apply Classical.byContradiction; intro hn
+            obtain ⟨hd,ha⟩ := assumeSafe t c ok (s := t.db.size+2) (.inl hn)
+            obtain ⟨ed,hm⟩ := chainSafe _ _ hs (by rw [hd]; exact db) ha (.inl (Nat.le_refl _)) hu
+            obtain ⟨l,hl,el⟩ := getGood a u.db (by rw [ed,hd]; exact db) i
+            have h := List.all_eq_true.mp hf l hl
+            have h' := hm l el
+            simp [flagged] at h
+            omega
+          have hne : c.isEmpty = false := by cases c <;> simp_all [Good]
+          simp only [Bool.true_and,hne,Bool.false_or]
+          have bigger : Safe a (t.db.size+3) t.marks := by
+            intro l e
+            exact ⟨(ok l e).1,Nat.lt_succ_of_lt (ok l e).2⟩
+          obtain ⟨hd,ha⟩ := assumeSafe t c bigger (s := t.db.size+2) (.inr (by omega))
+          obtain ⟨ed,hm⟩ := chainSafe _ _ hs (by rw [hd]; exact db) ha (.inr (by omega)) hu
+          apply ih
+          · intro d h
+            rcases Array.mem_push.mp h with hd'|rfl
+            · rw [ed,hd] at hd'; exact db d hd'
+            · exact good
+          · simpa [ed,hd] using hm
+
+theorem refuteSound (f : CNF) (size : Nat) (log : List Evidence) :
+    SoundC f (refute f size log) := by
+  unfold refute
+  split
+  · rename_i h
+    refine ⟨by simp,?_⟩
+    rintro _ ⟨a,ha⟩
+    have hs : Safe a (f.toArray.size+2) (Array.replicate size 0) := by
+      intro l _
+      simp [Array.getElem?_replicate]
+      split <;> simp
+    have e := logSound ⟨f.toArray,Array.replicate size 0⟩ log.reverse
+      (by simpa [Model] using ha) hs
+    simp [e] at h
+  · simp [SoundC]
+
+end Propagation
+
+theorem loopSound (f base : CNF) (ext : Extension) (s : StateC) (n : Nat) : SoundC f (cdLoop f base ext s n) := by
   induction n generalizing s with
   | zero => simp [cdLoop,SoundC]
   | succ n ih =>
@@ -102,11 +229,14 @@ theorem loopSound (f : CNF) (s : StateC) (n : Nat) : SoundC f (cdLoop f s n) := 
     split
     · simp only
       split
-      · apply validSound
+      · apply Propagation.refuteSound
       · apply ih
     · split
       · apply ih
-      · split
+      · simp only
+        split
+        · apply ih
+        split
         · apply validSound
         · apply ih
 
@@ -318,6 +448,28 @@ theorem demandK (ok : Known (Fact a) t) (cs gs : CNF) (m : Model a cs) :
     rw [List.foldl_cons,List.length_cons]
     omega
 
+theorem localSound (n : Nat) (ok : Known (Fact a) t) (cs : CNF)
+    (m : Model a cs) : localPacking n t cs = false := by
+  have db : ∀ c ∈ cs.toArray, Good a c := by simpa [Model] using m
+  apply Bool.eq_false_iff.mpr
+  intro h
+  unfold localPacking at h
+  obtain ⟨c,_,hc⟩ := List.any_eq_true.mp h
+  obtain ⟨x,_,hx⟩ := List.any_eq_true.mp hc
+  dsimp only at hx
+  split at hx
+  · contradiction
+  · let rows := (growClique t x).map (fun l =>
+      lookup cs.toArray (ownerIndex (Array.replicate (2*n+2) 0) 0 cs)[key l]!)
+    have rowOK : Model a rows := by
+      intro r hr
+      obtain ⟨l,_,rfl⟩ := List.mem_map.mp hr
+      apply getGood a _ db
+    have lower := demandK a ok rows [] rowOK
+    have upper := capacity a (rows.foldl (packClause t) [])
+    have lt : (rows.foldl (packClause t) []).length < rows.length := of_decide_eq_true hx
+    omega
+
 theorem countSound (n : Nat) (f : CNF) (h : countCheck n f = true) : ¬ ∃ v, Model v f := by
   rintro ⟨v,hv⟩
   have ok := indexK v f _ (initK _ (2*n+2)) hv
@@ -330,7 +482,11 @@ theorem countSound (n : Nat) (f : CNF) (h : countCheck n f = true) : ¬ ∃ v, M
   · have lt := of_decide_eq_true h
     unfold cs at lower upper
     omega
-  · contradiction
+  · split at h
+    · have z := localSound v n ok cs (fun c hc => hv c (List.mem_filter.mp hc).1)
+      unfold cs at z
+      simp [z] at h
+    · contradiction
 
 end Circuit
 
@@ -344,7 +500,7 @@ theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) := by
   · split
     · rename_i h
       exact ⟨by simp, fun _ => Circuit.countSound n f h⟩
-    · apply loopSound
+    · split <;> apply loopSound
 
 #print axioms cdSolve_sound
 
@@ -358,7 +514,7 @@ theorem cdSolve_sound (n : Nat) (f : CNF) : SoundC f (cdSolve n f) := by
 private def jumpTest : Bool :=
   let f : CNF := [[⟨1,false⟩,⟨3,false⟩,⟨4,true⟩],[⟨1,false⟩,⟨3,false⟩,⟨4,false⟩]]
   let s : StateC := ⟨f.toArray,Array.replicate 10 [],#[0,3,5,7,9],
-    [⟨⟨4,true⟩,3,1⟩,⟨⟨3,true⟩,3,0⟩,⟨⟨2,true⟩,2,0⟩,⟨⟨1,true⟩,1,0⟩],[],3,2,[],#[0,1,2,3,3],⟨[],0,0,0⟩,Array.replicate 5 0,f,[],[],0⟩
+    [⟨⟨4,true⟩,3,1⟩,⟨⟨3,true⟩,3,0⟩,⟨⟨2,true⟩,2,0⟩,⟨⟨1,true⟩,1,0⟩],[],3,2,[],#[0,1,2,3,3],⟨0,0,0⟩,Array.replicate 5 0,f,[],[],0,Array.replicate 5 0,Array.replicate 10 [],newActivity 5,Array.replicate 6 0⟩
   let (t,_,ds) := findCut s 1
   let u := undoC 1 t t.trail
   ds.map Entry.level == [3,1] && u.vals == #[0,3,0,0,0] && t.proofLog.length == 1
@@ -369,7 +525,7 @@ private def jumpTest : Bool :=
 private def uipTest : Bool :=
   let f : CNF := [[⟨3,false⟩,⟨4,true⟩],[⟨3,false⟩,⟨4,false⟩],[⟨2,false⟩,⟨3,true⟩]]
   let s : StateC := ⟨f.toArray,Array.replicate 10 [],#[0,0,5,7,9],
-    [⟨⟨4,true⟩,1,1⟩,⟨⟨3,true⟩,1,3⟩,⟨⟨2,true⟩,1,0⟩],[],1,2,[],#[0,0,1,1,1],⟨[],0,0,0⟩,Array.replicate 5 0,f,[],[],0⟩
+    [⟨⟨4,true⟩,1,1⟩,⟨⟨3,true⟩,1,3⟩,⟨⟨2,true⟩,1,0⟩],[],1,2,[],#[0,0,1,1,1],⟨0,0,0⟩,Array.replicate 5 0,f,[],[],0,Array.replicate 5 0,Array.replicate 10 [],newActivity 5,Array.replicate 6 0⟩
   let (t,_,ds) := findCut s 1
   match ds.map (fun e => neg e.lit) with
   | [l] => same l ⟨3,false⟩ && t.proofLog.length == 1
@@ -377,11 +533,12 @@ private def uipTest : Bool :=
 #guard uipTest
 
 private def heuristicTest : Bool :=
-  let h := updateH ⟨[(⟨1,true⟩,1000)],512,256,31⟩ [⟨2,false⟩] 2 3
-  let s : StateC := ⟨#[],Array.replicate 6 [],#[0,0,0],[],[],0,0,[],#[0,0,0],h,#[0,0,0],[],[],[],0⟩
-  h.scores.map Prod.snd == [1024,950] &&
-    (branchC s).any (fun p => same ⟨2,false⟩ p.1) &&
-    (branchC (assignC s ⟨2,true⟩ 0)).any (fun p => same ⟨1,true⟩ p.1) &&
+  let h := updateH ⟨512,256,31⟩ 2
+  let a := seedHeap (newActivity 3) [[⟨1,true⟩,⟨2,false⟩,⟨3,true⟩]]
+  let b := bumpVars a [⟨2,false⟩]
+  let c := freeTop #[0,0,5,0] b b.heap.size
+  let d := queueVar c 2
+  b.heap[1]! == 2 && c.pos[2]! == 0 && d.heap[1]! == 2 &&
     restartDue h && !(restartDue {h with age := 31}) &&
     !(restartDue {h with fast := h.slow})
 #guard heuristicTest
@@ -391,7 +548,7 @@ private def heuristicTest : Bool :=
 private def phaseTest : Bool :=
   let f : CNF := [[⟨1,true⟩],[⟨2,true⟩,⟨3,false⟩]]
   let s : StateC := ⟨f.toArray,Array.replicate 8 [],#[0,3,0,0],[],[],0,0,[],
-    #[0,0,0,0],⟨[],0,0,0⟩,#[0,0,0,0],f,[],[],0⟩
+    #[0,0,0,0],⟨0,0,0⟩,#[0,0,0,0],f,[],[],0,Array.replicate 5 0,Array.replicate 10 [],newActivity 5,Array.replicate 6 0⟩
   let t := assignC {s with depth := 1} ⟨2,false⟩ 0
   let u := undoC 0 {t with depth := 0, pending := []} t.trail
   match branchC u with
@@ -406,10 +563,10 @@ private def phaseTest : Bool :=
 private def sweepTest : Bool :=
   let c : Clause := [⟨1,true⟩,⟨2,false⟩,⟨3,false⟩]
   let s : StateC := ⟨#[c,c,c],Array.replicate 8 [],#[0,3,5,7],[⟨⟨1,true⟩,2,2⟩],[],2,0,[],
-    #[0,2,1,0],⟨[],0,0,0⟩,#[0,0,0,0],[],[],[0,1],63⟩
+    #[0,2,1,0],⟨0,0,0⟩,#[0,0,0,0],[],[],[0,1],511,Array.replicate 5 0,Array.replicate 10 [],newActivity 5,#[0,2,0,0]⟩
   let t := attach (attach (attach s 0 c) 1 c) 2 c
-  let u := maintain t 2 2 3
-  let w := maintain {u with trail := [], ticks := 63} 2 3 1
+  let u := maintain t 2 2 4
+  let w := maintain {u with trail := [], ticks := 511, vals := #[0,0,0,0]} 2 3 1
   u.db.size == 3 && u.db[0]!.isEmpty && u.db[1]!.length == 3 &&
     u.watch[3]! == [2,1] && u.watch[4]! == [2,1] &&
     w.db[1]!.isEmpty && w.db[2]!.isEmpty && w.watch[3]!.isEmpty && w.watch[4]!.isEmpty
@@ -429,15 +586,25 @@ private def packingTest : Bool :=
     !(countCheck 3 [dup,dup,dup,dup])
 #guard packingTest
 
--- Decay can tie old scores. Bumped variables should break ties in
--- reverse clause order while the remaining variables preserve rank.
-private def rankTest : Bool :=
-  let old := [(Lit.mk 1 true,2000),(Lit.mk 2 false,1000),(Lit.mk 3 false,1000),
-              (Lit.mk 4 true,100),(Lit.mk 5 true,1)]
-  let ranked := rankedUpdate 6 old [⟨2,true⟩,⟨3,true⟩]
-  ranked.map (fun p => (p.1.v,p.2)) == [(3,1974),(2,1974),(1,1900),(4,95)]
-#guard rankTest
+-- The new checker must reject missing reasons, circular references and
+-- stale assumptions. A learned unit is not itself a contradiction.
+#guard refute [[⟨1,true⟩]] 4 [.learn [] [] 0] == 0
+#guard refute [[⟨1,true⟩]] 4 [.learn [] [] 2] == 0
+#guard refute [[⟨1,true⟩]] 4 [.learn [] [] 0, .learn [⟨1,true⟩] [] 0] == 0
+#guard refute [[⟨1,true⟩],[⟨1,false⟩]] 4 [.learn [] [] 1, .root ⟨1,true⟩ 0] == 2
 
 -- Resolution must retain a pivot reintroduced by a tautological
 -- second parent, and cannot refute a satisfiable pair of clauses.
 #guard !replay #[[⟨1,true⟩],[⟨1,false⟩,⟨1,true⟩]] [⟨0,1,⟨1,true⟩⟩] 2
+
+-- A proposed local subset is checked from the original demands, even
+-- when the selector returns the same row more than once.
+private def localTest : Bool :=
+  let rows := [[Lit.mk 1 true,Lit.mk 2 true],[Lit.mk 3 true,Lit.mk 4 true],
+               [Lit.mk 5 true,Lit.mk 6 true]]
+  let bans := (List.range 3).flatMap fun i =>
+    (List.range i).flatMap fun j =>
+      (List.range 2).map fun k => [Lit.mk (1+2*i+k) false,Lit.mk (1+2*j+k) false]
+  let t := bans.foldl addFacts (Array.replicate 14 [])
+  localPacking 6 t rows && !(localPacking 6 t (rows.take 2))
+#guard localTest
