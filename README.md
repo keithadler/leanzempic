@@ -9,6 +9,8 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 * Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.36.0
   and GHC 9.14.1. CI runs the 52-program garden subset on both platforms.
 
+[Start a Lake project](#try-it-in-a-new-lake-project) · [Compare seven upstream Lean programs](bench/realworld/README.md)
+
 ### Verified SAT solving on industrial problems
 
 Leanzempic solved **147 of 183** SAT Competition 2002 industrial problems
@@ -75,6 +77,17 @@ sort took 4.2× as long. [See the measurements and methodology](#benchmarks).
 **To get the speed:** put `set_option zempic.fuse true` before the definitions you compile, and run
 the Haskell with `-A256m -O1g` (`tools/zghc` does). Both are explained below, with their costs.
 
+### Upstream Lean benchmarks
+
+Leanzempic and native Lean agreed on **all seven programs** from Lean’s own
+benchmark suite at both fixture and larger input sizes. The chart shows every
+timed run. Heavy system load makes the timings provisional, especially for
+union-find. Use an idle machine to compare performance.
+
+![Three wall-time samples per backend for each of seven upstream Lean programs, with medians in seconds](docs/upstream.svg)
+
+[Reproduce the run](bench/realworld/README.md) · [Raw samples](bench/realworld/measurements-4.36.json) · [Graph generator](docs/upstream_chart.py)
+
 ## Contents
 
 1. [Why this exists](#why-this-exists)
@@ -129,7 +142,7 @@ work for it (in-place arrays at scale). Both halves are measured below.
 | elan + Lean | 4.36.0 (pinned in `lean-toolchain`) | The compiler API it uses (LCNF) changes between versions |
 | GHC | 9.14.1 | Needs `base`, `text`, `bytestring`, `array` (all ship with GHC) |
 | Cabal | any recent | Only for the optional [Core plugin spike](plugin/README.md) |
-| Python 3 | 3.9+ | Only to regenerate part of the runtime (`tools/gen_runtime.py`) |
+| Python 3 | 3.9+ | Project starter, diagnostics, benchmarks and runtime generation |
 
 `#zempic` checks the Lean version and refuses anything but 4.36.x with a clear message
 (`set_option zempic.allowOtherLean true` tries anyway, at your own risk), and rejects an unknown mode
@@ -138,6 +151,36 @@ instead of silently using `auto`.
 One environment trap: **run GHC without Lean's toolchain `bin` directory on `PATH`.** Lean bundles
 its own `clang`; if it shadows the system one, GHC's C step fails with
 `'inttypes.h' file not found`. `tools/zghc` handles this for you.
+
+### Try it in a new Lake project
+
+From the repository root, run the following on macOS or Linux.
+
+```sh
+tools/zempic doctor
+tools/zempic new ../lean-starter
+sh ../lean-starter/run.sh
+```
+
+The starter creates a separate Lake project and refuses to overwrite an existing
+directory. It uses a relative path to this checkout, so keep both directories
+together. Edit `Example.lean` for the function, `Export.lean` for the exports and
+`Main.hs` for the caller. The script compares Lean and Haskell on 0!, 10! and 25!.
+The last value exceeds a 64-bit word and exercises automatic exact fallback.
+
+For an existing project on the same Lean toolchain, add this dependency to
+`lakefile.toml` and adjust the path to your checkout.
+
+```toml
+[[require]]
+name = "leanzempic"
+path = "../leanzempic"
+```
+
+Run `lake update leanzempic` and `lake build leanzempic/Zempic`. Import
+`Zempic` in your export file and run `lake env lean Export.lean` whenever
+you need to regenerate outputs. Use `../leanzempic/tools/zghc` to compile
+your Haskell caller with the matching runtime.
 
 ### Compile a Lean function to Haskell
 
@@ -314,7 +357,10 @@ So `foo._lam` is `z_foo_'ulam`, and no two Lean names can collide
 ```
 
 `f g h` are the **roots**: everything they reach is compiled too. The module name is the file stem
-(`Out`).
+(`Out`). Give each root once. Use a capitalized filename such as `Out.hs`
+with no dots in the stem. The compiler checks destinations and stages all files
+before replacing them individually, with the public module last. A rename failure
+can still leave a mix of versions. Rerun the export after fixing the destination.
 
 | Mode | Files written | Nat is | When to use |
 |---|---|---|---|

@@ -6,6 +6,6 @@ set -e
 cd "$(dirname "$0")"
 python3 adapt.py
 python3 run.py build "$@"          # records OK / EMIT / GHC failures in out/status.json
-python3 verify.py                  # decode packed answers and compare with upstream's expected output
+python3 verify.py "$@"                  # decode packed answers and compare with upstream's expected output
 REPS=${REPS:-5} python3 run.py bench "$@"
 python3 report.py

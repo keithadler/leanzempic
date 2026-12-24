@@ -3,7 +3,13 @@
 (verbatim), then append a pure `entry : Nat -> Nat` adapter.  leanzempic cannot compile `IO`, so the
 adapter replaces `main`'s printing/Task/forM plumbing with pure code that computes the SAME values and packs
 them into one Nat (base 2^40 digits).  `python3 adapt.py` regenerates src/."""
+import argparse
 import os, re
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="verify the checked-in adapters without writing")
+args = parser.parse_args()
 D = os.path.dirname(os.path.abspath(__file__))
 CUT = {  # name -> regex of the line where upstream's IO section starts
  "binarytrees": r"^-- generate many trees", "const_fold": r"^open Expr\n\nunsafe def main",
@@ -108,7 +114,8 @@ def entry (n : Nat) : Nat :=
   | (Except.error _, _) => 0
 """,
 }
-os.makedirs(f"{D}/src", exist_ok=True)
+if not args.check:
+    os.makedirs(f"{D}/src", exist_ok=True)
 for name, rx in CUT.items():
     s = open(f"{D}/upstream/{name}.lean").read()
     m = re.search(rx, s, re.M)
@@ -118,5 +125,11 @@ for name, rx in CUT.items():
         # keep nestAux/nest/deriv out; also upstream `end Expr` follows them, which ADAPT re-emits
         pass
     if name == "qsort": head = head.replace("set_option pp.all true\n", "")
-    open(f"{D}/src/{name}.lean", "w").write(head + ADAPT[name])
-print("wrote src/")
+    path = Path(D) / "src" / (name + ".lean")
+    expected = head + ADAPT[name]
+    if args.check:
+        if not path.exists() or path.read_text() != expected:
+            raise SystemExit(f"Stale {path}. Run python3 bench/realworld/adapt.py")
+    else:
+        path.write_text(expected)
+print("verified src/" if args.check else "wrote src/")

@@ -1,11 +1,13 @@
 # Real-world comparison: leanzempic vs Lean's C backend
 
+> Historical Lean 4.29.1 run. See [the Lean 4.36 comparison](README.md) for the current harness.
+
 Five well-known third-party Lean 4 programs (plus one bonus), taken unmodified from the Lean compiler's own
 benchmark suite, compiled both ways and timed. Includes the failures.
 
 ## Method
 
-* **Source:** `https://github.com/leanprover/lean4`, tag `v4.29.1` (this repo's `lean-toolchain`), commit
+* **Source:** `https://github.com/leanprover/lean4`, tag `v4.29.1` (the toolchain at the time), commit
   `f72c35b3f637c8c6571d353742168ab66cc22c00`, directory `tests/bench/`. Files fetched with curl from
   raw.githubusercontent.com into `upstream/` (treated as data, each read before compiling), with their
   `.lean.args` / `.lean.expected.out` files. Nothing else was downloaded.

@@ -5,7 +5,21 @@ Writes runtime/Zempic/UInt.hs (operations that do not mention Nat) and refreshes
 between `-- BEGIN GENERATED` and `-- END GENERATED` in runtime/Zempic/Nat/{Word,Exact}.hs
 (conversions that do). Zempic/Emit.lean builds the matching table with the same names.
 """
-import re, pathlib
+import argparse
+import pathlib
+import re
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="fail on stale runtime files without writing")
+args = parser.parse_args()
+
+def save(path, text):
+    if args.check:
+        if not path.exists() or path.read_text() != text:
+            raise SystemExit(f"Stale {path}. Run python3 tools/gen_runtime.py")
+    else:
+        path.write_text(text)
+
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Lean type, short prefix, Haskell type, bit width
@@ -37,7 +51,7 @@ def uint_module():
         out += [f"{{-# INLINE {s}{n} #-}}" for n in
                 ["Add", "Sub", "Mul", "Div", "Mod", "Land", "Lor", "Xor", "Shl", "Shr", "Compl", "Neg", "Eq", "Lt", "Le"]]
         out.append("")
-    (ROOT / "runtime/Zempic/UInt.hs").write_text("\n".join(out))
+    save(ROOT / "runtime/Zempic/UInt.hs", "\n".join(out))
 
 ARRAY_FUNCS = """-- Lean's Array as a Baker persistent array (see Zempic.Arr): O(1) at the newest version.
 arrIdx :: ZNat -> Int
@@ -566,10 +580,10 @@ def patch(path):
     p = ROOT / path
     s = p.read_text()
     region = nat_region(path.endswith('Exact.hs'))
-    if "-- BEGIN GENERATED" in s:
-        s = re.sub(r"-- BEGIN GENERATED.*?-- END GENERATED", lambda m: region, s, flags=re.S)
-    else:
-        s = s.rstrip("\n") + "\n\n" + region + "\n"
+    if (s.count("-- BEGIN GENERATED") != 1 or s.count("-- END GENERATED") != 1
+            or s.index("-- BEGIN GENERATED") > s.index("-- END GENERATED")):
+        raise SystemExit(f"Invalid generated region in {path}")
+    s = re.sub(r"-- BEGIN GENERATED.*?-- END GENERATED", lambda m: region, s, flags=re.S)
     s = s.replace("import qualified Data.Sequence as Seq\nimport Data.Sequence (Seq, (|>))\n", "")
     if "import qualified Data.Text as T" not in s:
         s = s.replace("import Data.Bits", "import qualified Data.Text as T\nimport Data.Char (chr, ord)\nimport Data.Bits", 1)
@@ -581,7 +595,7 @@ def patch(path):
         s = s.replace("import Data.Bits", "import System.IO.Unsafe (unsafeDupablePerformIO)\nimport Zempic.Arr\nimport Data.Bits", 1)
     if "import Data.Word" not in s:
         s = s.replace("import Data.Bits", "import Data.Word (Word16, Word32, Word64, Word8)\nimport Data.Bits", 1)
-    p.write_text(s)
+    save(p, s)
 
 uint_module()
 patch("runtime/Zempic/Nat/Word.hs")

@@ -66,10 +66,18 @@ def bench(name, status):
     n = str(SIZES[name]); d = f"{OUT}/{name}"
     exes = {"native": f"{d}/native"}
     for cfg in CFG:
-        if status[name].get(cfg) == "OK": exes[cfg] = f"{d}/{cfg}/m"
+        if status[name].get(cfg) != "OK":
+            raise RuntimeError(f"{name}: missing successful {cfg} build")
+        exes[cfg] = f"{d}/{cfg}/m"
     runs = {k: [] for k in exes}
     for _ in range(REPS):                       # interleaved
-        for k, e in exes.items(): runs[k].append(timed([e, n]))
+        for k, e in exes.items():
+            result = timed([e, n])
+            if result[4] or not result[3].isdecimal():
+                raise RuntimeError(f"{name}: {k} failed with {result}")
+            if runs["native"] and result[3] != runs["native"][0][3]:
+                raise ValueError(f"{name}: {k} disagrees with native Lean")
+            runs[k].append(result)
     row = {"n": SIZES[name], "load": os.getloadavg()}
     for k, rs in runs.items():
         outs = {r[3] for r in rs}
@@ -87,6 +95,8 @@ if __name__ == "__main__":
         for n in names:
             _, st[n] = build(n); print(n, st[n], flush=True)
         json.dump(st, open(sp, "w"), indent=1)
+        if any(v != "OK" for n in names for v in st[n].values()):
+            sys.exit("Build failed. See out/status.json")
     elif mode == "bench":
         st = json.load(open(sp)); rp = f"{OUT}/results.json"
         res = json.load(open(rp)) if os.path.exists(rp) else {}

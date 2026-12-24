@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="706" viewBox="0 0 1100 706">
+<title>Seven upstream Lean programs under heavy system load</title>
+<rect width="100%" height="100%" rx="16" fill="#0f172a"/>
+<g font-family="Arial, sans-serif" fill="#e2e8f0">
+<text x="32" y="45" font-size="30" fill="#e2e8f0" text-anchor="start" font-weight="700">Seven programs from Lean’s benchmark suite</text>
+<text x="32" y="80" font-size="20" fill="#fbbf24" text-anchor="start" font-weight="400">Provisional timings under heavy system load. All seven answers matched.</text>
+<text x="32" y="121" font-size="19" fill="#93c5fd" text-anchor="start" font-weight="400">●  Native Lean</text>
+<text x="210" y="121" font-size="19" fill="#2dd4bf" text-anchor="start" font-weight="400">●  Leanzempic</text>
+<text x="422" y="121" font-size="17" fill="#e2e8f0" text-anchor="start" font-weight="400">Three runs per backend  ·  Wall time in seconds  ·  Log scale</text>
+<text x="245.0" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">0.5</text>
+<path d="M245.0 176V631" stroke="#334155"/>
+<text x="324.54" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">1</text>
+<path d="M324.54 176V631" stroke="#334155"/>
+<text x="404.08" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">2</text>
+<path d="M404.08 176V631" stroke="#334155"/>
+<text x="509.23" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">5</text>
+<path d="M509.23 176V631" stroke="#334155"/>
+<text x="588.77" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">10</text>
+<path d="M588.77 176V631" stroke="#334155"/>
+<text x="668.31" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">20</text>
+<path d="M668.31 176V631" stroke="#334155"/>
+<text x="773.46" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">50</text>
+<path d="M773.46 176V631" stroke="#334155"/>
+<text x="853.0" y="164" font-size="16" fill="#cbd5e1" text-anchor="middle" font-weight="400">100</text>
+<path d="M853.0 176V631" stroke="#334155"/>
+<text x="1064" y="164" font-size="17" fill="#e2e8f0" text-anchor="end" font-weight="400">Median (s)</text>
+<text x="32" y="214" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Binary trees</text>
+<path d="M438.05 196H442.21" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="442.21" cy="196" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="438.05" cy="196" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="439.38" cy="196" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="202" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">2.720</text>
+<path d="M423.33 220H454.24" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="447.66" cy="220" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="423.33" cy="220" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="454.24" cy="220" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="226" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">2.924</text>
+<path d="M32 240H1068" stroke="#25344a"/>
+<text x="32" y="279" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Constant folding</text>
+<path d="M422.12 261H429.16" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="422.12" cy="261" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="429.16" cy="261" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="427.61" cy="261" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="267" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">2.455</text>
+<path d="M407.65 285H445.52" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="445.52" cy="285" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="418.21" cy="285" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="407.65" cy="285" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="291" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">2.262</text>
+<path d="M32 305H1068" stroke="#25344a"/>
+<text x="32" y="344" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Differentiation</text>
+<path d="M357.93 326H369.72" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="361.75" cy="326" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="369.72" cy="326" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="357.93" cy="326" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="332" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">1.383</text>
+<path d="M416.87 350H430.09" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="430.09" cy="350" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="416.87" cy="350" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="418.74" cy="350" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="356" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">2.272</text>
+<path d="M32 370H1068" stroke="#25344a"/>
+<text x="32" y="409" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Quicksort</text>
+<path d="M394.46 391H397.37" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="397.37" cy="391" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="397.17" cy="391" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="394.46" cy="391" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="397" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">1.883</text>
+<path d="M376.49 415H406.61" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="376.49" cy="415" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="404.62" cy="415" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="406.61" cy="415" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="421" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">2.009</text>
+<path d="M32 435H1068" stroke="#25344a"/>
+<text x="32" y="474" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Red-black map</text>
+<path d="M370.67 456H395.04" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="370.67" cy="456" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="395.04" cy="456" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="375.48" cy="456" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="462" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">1.559</text>
+<path d="M320.44 480H348.74" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="340.87" cy="480" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="348.74" cy="480" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="320.44" cy="480" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="486" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">1.153</text>
+<path d="M32 500H1068" stroke="#25344a"/>
+<text x="32" y="539" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Checkpointed map</text>
+<path d="M371.46 521H408.77" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="385.02" cy="521" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="371.46" cy="521" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="408.77" cy="521" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="527" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">1.694</text>
+<path d="M373.5 545H399.51" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="397.47" cy="545" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="373.5" cy="545" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="399.51" cy="545" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="551" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">1.888</text>
+<path d="M32 565H1068" stroke="#25344a"/>
+<text x="32" y="604" font-size="18" fill="#e2e8f0" text-anchor="start" font-weight="400">Union-find</text>
+<path d="M553.17 586H714.64" stroke="#93c5fd" stroke-width="2"/>
+<circle cx="553.17" cy="586" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="671.59" cy="586" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<circle cx="714.64" cy="586" r="5" fill="#93c5fd" stroke="#0f172a"/>
+<text x="1064" y="592" font-size="18" fill="#93c5fd" text-anchor="end" font-weight="400">20.580</text>
+<path d="M503.43 610H798.65" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="503.43" cy="610" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="798.65" cy="610" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<circle cx="723.49" cy="610" r="5" fill="#2dd4bf" stroke="#0f172a"/>
+<text x="1064" y="616" font-size="18" fill="#2dd4bf" text-anchor="end" font-weight="400">32.350</text>
+<path d="M32 630H1068" stroke="#25344a"/>
+<text x="32" y="675" font-size="17" fill="#cbd5e1" text-anchor="start" font-weight="400">Lean 4.36.0   /   GHC 9.14.1   /   macOS arm64     ·     One warm-up per backend, compilation excluded</text>
+</g></svg>

@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Check the compiler environment or create a standalone Lake consumer."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PIN = (ROOT / "lean-toolchain").read_text().strip()
+
+
+def doctor():
+    failed = False
+    print(f"Project toolchain: {PIN}")
+    for cmd in (["lake", "--version"], ["lean", "--version"], ["ghc", "--numeric-version"]):
+        try:
+            out = subprocess.check_output(cmd, cwd=ROOT, text=True, stderr=subprocess.STDOUT).strip()
+        except (OSError, subprocess.CalledProcessError) as e:
+            print(f"FAIL {cmd[0]}: {getattr(e, 'output', '') or e}")
+            failed = True
+            continue
+        print(f"{cmd[0]}: {out}")
+        if cmd[0] == "lean" and not re.search(r"version 4\.36\.", out):
+            print(f"FAIL use the project toolchain ({PIN})")
+            failed = True
+        if cmd[0] == "ghc" and out != "9.14.1":
+            print("WARN tested with GHC 9.14.1")
+    for package in ("base", "text", "bytestring", "array"):
+        try:
+            subprocess.run(["ghc-pkg", "latest", package], check=True)
+        except (OSError, subprocess.CalledProcessError):
+            print(f"FAIL ghc-pkg could not find {package}")
+            failed = True
+    if failed:
+        sys.exit("Check the prerequisites in README.md.")
+    print("Toolchain checks passed. Run the starter to test compilation and linking.")
+
+
+def create(dest):
+    # Exclusive creation prevents accidental overwrites, including symlinks.
+    dest = dest.absolute()
+    dest.mkdir(parents=True, exist_ok=False)
+    relative = os.path.relpath(ROOT, dest.resolve())
+    (dest / "lean-toolchain").write_text(PIN + "\n")
+    (dest / "lakefile.toml").write_text(f'''name = "starter"
+defaultTargets = ["Example"]
+
+[[require]]
+name = "leanzempic"
+path = {json.dumps(relative, ensure_ascii=False)}
+
+[[lean_lib]]
+name = "Example"
+''')
+    (dest / ".gitignore").write_text(".lake/\nbuild/\n")
+    src = ROOT / "examples" / "starter"
+    for name in ("Example.lean", "Export.lean", "Reference.lean", "Main.hs"):
+        shutil.copyfile(src / name, dest / name)
+    wrapper = shlex.quote("./" + relative + "/tools/zghc")
+    script = (src / "run.sh").read_text().replace("@ZGHC@", wrapper)
+    (dest / "run.sh").write_text(script)
+    print(f"Created {dest}\nRun: sh {shlex.quote(str(dest / 'run.sh'))}")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+commands = parser.add_subparsers(dest="action", required=True)
+commands.add_parser("doctor", help="check Lean, Lake, GHC and runtime dependencies")
+new = commands.add_parser("new", help="create a Lake project using this local checkout")
+new.add_argument("directory", type=Path)
+args = parser.parse_args()
+if args.action == "doctor":
+    doctor()
+else:
+    try:
+        create(args.directory)
+    except FileExistsError:
+        sys.exit(f"Refusing to overwrite {args.directory}. Choose a new directory.")
+    except OSError as error:
+        sys.exit(f"Unable to create the project: {error}")

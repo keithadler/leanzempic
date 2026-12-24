@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      measure_upstream:
+        description: Time all seven upstream Lean workloads and save the samples
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +53,35 @@ jobs:
 
       - name: Build the Lean library
         run: lake build Zempic
+
+      - name: Check toolchain and generated runtime
+        run: |
+          tools/zempic doctor
+          python3 tools/gen_runtime.py --check
+
+      - name: Test compiler diagnostics and downstream Lake integration
+        run: |
+          python3 tests/command.py
+          python3 tests/consumer.py
+
+      - name: Verify upstream adapters
+        run: python3 bench/realworld/adapt.py --check
+
+      - name: Compare both backends on upstream Lean fixtures
+        if: ${{ !inputs.measure_upstream }}
+        run: python3 bench/realworld/compare.py --smoke
+
+      - name: Verify fixtures and measure upstream workloads
+        if: inputs.measure_upstream
+        run: python3 bench/realworld/compare.py --rounds 5
+
+      - name: Save upstream measurements
+        if: inputs.measure_upstream
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-${{ matrix.os }}-${{ github.sha }}
+          path: build/realworld/measurements.json
+          if-no-files-found: error
 
       - name: Build the runtime package
         run: |
