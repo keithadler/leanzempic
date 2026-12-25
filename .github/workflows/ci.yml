@@ -121,7 +121,7 @@ jobs:
       - name: Build the runtime package
         run: |
           cabal update
-          cd runtime && cabal build
+          cd runtime && cabal build --ghc-options=-Werror=incomplete-patterns
 
       - name: Test suite
         env:

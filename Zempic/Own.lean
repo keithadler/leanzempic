@@ -258,6 +258,27 @@ def captureValue (env : Env) (args : Array (Arg .pure)) (x : FVarId) : AV :=
 def eraseArgs (env : Env) (args : Array (Arg .pure)) : Env :=
   args.foldl (fun e a => match a with | .fvar x => e.erase x | _ => e) env
 
+/-- A fresh allocation or an approved update binds one private result. -/
+def bindOwned (env : Env) (args : Array (Arg .pure)) (dst : FVarId) : Env :=
+  (eraseArgs env args).insert dst .own
+
+/-- Forget every root retained by a closure. -/
+def forgetCaptured (env : Env) (captured : FVS) : Env :=
+  captured.fold (fun e x => e.erase x) env
+
+/-- Share a projected field if its parent survives, otherwise move it.
+Invalid projections conservatively discard both claims. -/
+def projectField (env : Env) (later : FVS) (x dst : FVarId) (i : Nat) : Env :=
+  match env.getD x .top with
+  | .con c fs =>
+    if h : i < fs.size then
+      if later.contains x then
+        (env.insert x (.con c (fs.set i .top h))).insert dst .top
+      else
+        (env.erase x).insert dst fs[i]
+    else (env.erase x).erase dst
+  | _ => env.erase dst
+
 /-- Captures act as extra join-point parameters. Give the same variable the same
 slot at the definition and all jumps, even across fixed-point iterations. -/
 private def captureIds (xs : FVS) : Array FVarId :=
@@ -275,7 +296,7 @@ partial def walk (f : Name) (jf : Std.HashMap FVarId FVS) (c : Code .pure) (env 
     | none => pure ()  -- a call whose result is not known yet: the rest is unreached this pass
   | .fun d k =>
     let captured := fvFun jf d
-    let env' := captured.fold (fun e x => e.erase x) env
+    let env' := forgetCaptured env captured
     walk f jf d.value {}
     walk f jf k env'
   | .jp d k =>
@@ -325,17 +346,16 @@ partial def step (f : Name) (d : LetDecl .pure) (env : Env) (later : FVS) : OwnM
   match d.value with
   | .const c _ args =>
     if freshOps.contains c then
-      return some ((eraseArgs env args).insert d.fvarId .own)
+      return some (bindOwned env args d.fvarId)
     else if destructiveOps.contains c then
       -- The array is argument 1, after the erased element type.
       match (args[1]? : Option (Arg .pure)) with
       | some (Arg.fvar a) =>
         let ok := canUpdate env args later a
-        let env' := eraseArgs env args
         if ok then
           modify fun s => { s with destr := s.destr.insert (f, d.fvarId) }
-          return some (env'.insert d.fvarId .own)
-        else return some env'
+          return some (bindOwned env args d.fvarId)
+        else return some (eraseArgs env args)
       | _ => return some (eraseArgs env args)
     else if readOps.contains c then
       return some env
@@ -372,15 +392,7 @@ partial def step (f : Name) (d : LetDecl .pure) (env : Env) (later : FVS) : OwnM
           else return some (eraseArgs env args)
         | none => return some (eraseArgs env args)
   | .proj _ i x =>
-    match env.getD x .top with
-    | .con c fs =>
-      let v := fs.getD i .top
-      if later.contains x then
-        -- x lives on, so its field is now shared with this projection.
-        return some ((env.insert x (.con c (fs.set! i .top))).insert d.fvarId .top)
-      else
-        return some (if v.isTop then env.erase x else (env.erase x).insert d.fvarId v)
-    | _ => return some env
+    return some (projectField env later x d.fvarId i)
   | .fvar g args =>
     return some (eraseArgs (env.erase g) args)
   | _ => return some env

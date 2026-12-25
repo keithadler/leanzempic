@@ -3,6 +3,7 @@ import Zempic.Config
 import Zempic.Names
 import Zempic.Own
 import Zempic.OwnershipProofs
+import Zempic.FlowProofs
 import Zempic.Emit
 import Zempic.Fuse
 import Zempic.AutoFuse

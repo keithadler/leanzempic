@@ -65,8 +65,8 @@ The automated workflow archives its own copy for each platform.
 
 ## Upgrade from the preview
 
-Keep Lake and Cabal at matching versions. Both remain at 0.1.0 during
-development. Before tagging, set both to 1.0.0 and requalify that commit.
+Keep Lake and Cabal at matching versions. Both manifests specify 1.0.0
+for qualification. Publication requires a separate reviewed tag.
 Rebuild the Lake dependency and regenerate every exported module with the
 matching runtime. Remove stale GHC objects from previous builds. Recheck
 the application against Lean before enabling optional performance settings.

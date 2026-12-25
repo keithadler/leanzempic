@@ -2,8 +2,9 @@
 
 `Zempic/Own.lean` decides when an array operation may update in place. A wrong "yes" makes the
 program compute a different answer, silently. This document states exactly what is claimed, why it
-should hold, and how it was tested. It is an argument and a test record, **not a machine-checked
-proof**. The analysis is not covered by Lean theorems (see "What is not proved" in the README).
+should hold, and how it was tested. The [checked transfer rules](#ownership-across-incoming-edges) and
+[heap invariant](#array-histories-and-field-access) cover parts of the analysis.
+The full claim below remains an argument supported by differential tests.
 
 ## The claim
 
@@ -465,3 +466,30 @@ as the proofs.
 The list covers the edges supplied to the fold. Completeness of the LCNF
 walk, liveness through closures, initial heap uniqueness, and correspondence
 between emitted Haskell and this heap model remain proof obligations.
+
+### Array histories and field access
+
+[FlowProofs.lean](Zempic/FlowProofs.lean) checks the following properties.
+
+* `closure_spec` characterizes the environment after removing a set of captures.
+  The set must include every actual capture.
+* `shared_projection` removes the projected claim from both the result and
+  the still-live parent. `invalid_projection` discards both claims on a
+  known constructor with an out-of-range field.
+* `roundtrip_origin` traces a nested claim through constructor creation
+  and projection to one argument. That argument occurs exactly once and
+  is dead after construction. The parent is dead after projection.
+* `History.separated` starts from arbitrary parameter aliases and an empty
+  ownership environment. For finite sequences of allocations, captures
+  and approved destructive updates, every tracked live root has a location
+  distinct from every other live root. `History.frame` therefore derives
+  preservation of each surviving root's value without assuming initial
+  uniqueness. The model uses the compiler's `bindOwned`, `forgetCaptured`
+  and `canUpdate` functions.
+
+This induction assumes fresh allocations, fresh result identifiers and
+accurate sets of live roots. The model treats locations as opaque. It
+does not derive reachability through nested heap objects or suspended calls.
+The separate constructor and join theorems do not establish that every
+LCNF execution induces such a history. A complete compiler proof also needs
+semantics for the target and a correspondence proof for emitted operations.

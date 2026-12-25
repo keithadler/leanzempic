@@ -11,7 +11,7 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 [Start a Lake project](#try-it-in-a-new-lake-project) · [Compare seven upstream Lean programs](bench/realworld/README.md)
 
-**Road to 1.0** · [Release criteria and replay commands](docs/RELEASE.md) · [What the proofs cover](SOUNDNESS.md#byte-array-slice-copying)
+**1.0.0 candidate (unreleased)** · [Release criteria and replay commands](docs/RELEASE.md) · [What the proofs cover](SOUNDNESS.md#byte-array-slice-copying)
 
 The release checks cover compiled standard-library code, randomized programs,
 a downstream Lake project and agreement with independent reference models.
@@ -1006,7 +1006,8 @@ and `Quot.sound`):
 Lean also checks the byte-slice model, checked arithmetic with fallback and
 [ownership across incoming edges](SOUNDNESS.md#ownership-across-incoming-edges).
 For example, if a merged parameter retains an array claim, every supplied
-edge must support it. CI [checks axiom dependencies](tests/CheckProofs.lean)
+edge must support it. Lean checks [array histories and field access](SOUNDNESS.md#array-histories-and-field-access)
+including writes after repeated transfers of a private array. CI [checks axiom dependencies](tests/CheckProofs.lean)
 for the selected theorems. The earlier Tenet count above excludes these additions.
 
 **Open proof obligations** include the complete ownership analysis, equivalence

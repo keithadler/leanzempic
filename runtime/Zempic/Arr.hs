@@ -68,6 +68,11 @@ data Op
 -- reference counts, and a function that never writes costs nothing.
 data Node = Direct !Buf !Int | Diff !Op !Arr | Lazy !Arr
 
+-- Rerooting always resolves a buffer. A push may instead need a persistent
+-- update when the caller is holding an older version.
+data Live = Live !Buf !Int
+data Push = Persist | Ready !Buf !Int
+
 -- | One version of an array: its length never changes, its contents live behind the reference.
 data Arr = Arr { aLen :: !Int, aRef :: !(IORef Node) }
 
@@ -224,16 +229,16 @@ aLength = aLen
 
 -- | Make this version the live one; the result is its @Direct@ node (buffer and undo-record count).
 -- Rerooting only moves a record from one side of the buffer to the other, so the count is unchanged.
-rerootN :: Arr -> IO Node
+rerootN :: Arr -> IO Live
 rerootN arr = do
   node <- readIORef (aRef arr)
   case node of
-    Direct _ _ -> return node
+    Direct buf c -> return (Live buf c)
     Lazy src -> materialize False arr src
     Diff op next -> do
       nn <- rerootN next
       case nn of
-        Direct buf c -> do
+        Live buf c -> do
           case op of
             OSet i old -> do
               cur <- bufRead buf i
@@ -250,15 +255,13 @@ rerootN arr = do
               writeIORef (aRef next) (Diff (OSwap i j) arr)
           let d = Direct buf c
           writeIORef (aRef arr) d
-          return d
-        Diff _ _ -> return nn  -- cannot happen: rerootN returns a Direct node
+          return (Live buf c)
 
 reroot :: Arr -> IO Buf
 reroot arr = do
   nd <- rerootN arr
   case nd of
-    Direct buf _ -> return buf
-    Diff _ _ -> error "reroot"
+    Live buf _ -> return buf
 
 -- | The version a chain of lazy handles ends at.
 lazyEnd :: Arr -> IO Arr
@@ -277,7 +280,7 @@ aShare src = do
 -- | Detach a lazy handle on first write. If that write appends to a full
 -- buffer, copy directly into the grown allocation. The source may be an
 -- older version, so reroot it before reading its live prefix.
-materialize :: Bool -> Arr -> Arr -> IO Node
+materialize :: Bool -> Arr -> Arr -> IO Live
 materialize growing arr src = do
   end <- lazyEnd src
   buf <- reroot end
@@ -287,7 +290,7 @@ materialize growing arr src = do
   fresh <- bufGrow buf n capacity
   let node = Direct fresh 0
   writeIORef (aRef arr) node
-  return node
+  return (Live fresh 0)
 
 -- | How many undo records a buffer may carry before the next write copies it.
 chainLimit :: Int -> Int
@@ -343,7 +346,7 @@ aSet !arr !i v
   | otherwise = do
       nd <- rerootN arr
       case nd of
-        Direct buf c
+        Live buf c
           | c >= chainLimit (aLen arr) || c < 0 -> do
               b' <- bufClone buf (aLen arr)
               bufWrite b' i v
@@ -356,16 +359,15 @@ aSet !arr !i v
               let arr' = Arr (aLen arr) ref
               writeIORef (aRef arr) (Diff (OSet i old) arr')
               return arr'
-        Diff _ _ -> return arr
 
 aPush :: Arr -> Any -> IO Arr
 aPush arr v = do
   node <- pushNode arr
   nd <- case node of
-    Diff _ _ -> rerootN arr
-    _ -> return node
+    Persist -> rerootN arr
+    Ready buf c -> return (Live buf c)
   case nd of
-    Direct buf c -> do
+    Live buf c -> do
       cap <- bufCap buf
       let n = aLen arr
       if n >= cap || c >= chainLimit n || c < 0
@@ -380,7 +382,6 @@ aPush arr v = do
           let arr' = Arr (n + 1) ref
           writeIORef (aRef arr) (Diff OPop arr')
           return arr'
-    Diff _ _ -> return arr
 
 aPop :: Arr -> IO Arr
 aPop arr
@@ -388,7 +389,7 @@ aPop arr
   | otherwise = do
       nd <- rerootN arr
       case nd of
-        Direct buf c
+        Live buf c
           | c < 0 -> do
               b' <- bufClone buf (aLen arr)
               Arr (aLen arr - 1) <$> newIORef (Direct b' 0)
@@ -398,7 +399,6 @@ aPop arr
               let arr' = Arr (aLen arr - 1) ref
               writeIORef (aRef arr) (Diff (OPush v) arr')
               return arr'
-        Diff _ _ -> return arr
 
 aSwap :: Arr -> Int -> Int -> IO Arr
 aSwap !arr !i !j
@@ -406,7 +406,7 @@ aSwap !arr !i !j
   | otherwise = do
       nd <- rerootN arr
       case nd of
-        Direct buf c
+        Live buf c
           | c >= chainLimit (aLen arr) || c < 0 -> do
               b' <- bufClone buf (aLen arr)
               bufSwap b' i j
@@ -418,7 +418,6 @@ aSwap !arr !i !j
               let arr' = Arr (aLen arr) ref
               writeIORef (aRef arr) (Diff (OSwap i j) arr')
               return arr'
-        Diff _ _ -> return arr
 
 aToList :: Arr -> IO [Any]
 aToList arr = do
@@ -461,16 +460,21 @@ ownNode :: Arr -> IO Node
 ownNode arr = do
   node <- readIORef (aRef arr)
   case node of
-    Lazy _ -> rerootN arr
+    Lazy _ -> do
+      Live buf c <- rerootN arr
+      return (Direct buf c)
     _ -> return node
 
 -- | Like ownNode, reserving space for the pending element on detach.
-pushNode :: Arr -> IO Node
+pushNode :: Arr -> IO Push
 pushNode arr = do
   node <- readIORef (aRef arr)
   case node of
-    Lazy src -> materialize True arr src
-    _ -> return node
+    Lazy src -> do
+      Live buf c <- materialize True arr src
+      return (Ready buf c)
+    Direct buf c -> return (Ready buf c)
+    Diff _ _ -> return Persist
 
 aSetU :: Arr -> Int -> Any -> IO Arr
 aSetU !arr !i v
@@ -485,9 +489,9 @@ aPushU :: Arr -> Any -> IO Arr
 aPushU arr v = do
   node <- pushNode arr
   case node of
-    Diff _ _ -> aPush arr v
-    Direct _ c | c < 0 -> aPush arr v
-    Direct buf c -> do
+    Persist -> aPush arr v
+    Ready _ c | c < 0 -> aPush arr v
+    Ready buf c -> do
       cap <- bufCap buf
       let n = aLen arr
       if n < cap
@@ -523,8 +527,7 @@ aDeopt :: Arr -> IO ()
 aDeopt arr = do
   nd <- rerootN arr
   case nd of
-   Diff _ _ -> return ()
-   Direct buf c -> case buf of
+   Live buf c -> case buf of
     BBox _ -> return ()
     _ -> do
       cap <- bufCap buf
@@ -639,9 +642,9 @@ aPushUWFull :: Arr -> Word -> IO Arr
 aPushUWFull arr !v = do
   node <- pushNode arr
   case node of
-    Diff _ _ -> slowPushW arr v
-    Direct _ c | c < 0 -> slowPushW arr v
-    Direct buf c -> do
+    Persist -> slowPushW arr v
+    Ready _ c | c < 0 -> slowPushW arr v
+    Ready buf c -> do
       cap <- bufCap buf
       let n = aLen arr
       if n < cap
@@ -1131,7 +1134,7 @@ aPushFromU arr src i = do
   node <- pushNode arr
   snode <- readIORef (aRef src)
   case (node, snode) of
-    (Direct buf c, Direct sbuf _) | c >= 0 && i >= 0 && i < aLen src -> do
+    (Ready buf c, Direct sbuf _) | c >= 0 && i >= 0 && i < aLen src -> do
       cap <- bufCap buf
       let n = aLen arr
       if n < cap

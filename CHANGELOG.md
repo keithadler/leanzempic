@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes. The project follows semantic versioning once it has a release; until then
-everything is pre-release (`0.1.0`).
+## 1.0.0 (unreleased)
 
-## Unreleased
-
+* Check ownership through constructor fields and closure captures. Prove
+  live-root preservation over finite histories of allocation and guarded updates.
+* Discard ownership on invalid field projections without a partial array update.
+* Make rerooting and push outcomes explicit in the array runtime. CI rejects incomplete runtime patterns.
+* Set Lake and Cabal metadata to 1.0.0 for qualification.
 * Prove ownership transfer through merged parameters and audit axiom dependencies.
 * Exercise an external Batteries priority queue in a fresh Lake project during
   qualification. See the [downstream review](docs/RELEASE.md#downstream-review).
