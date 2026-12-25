@@ -40,7 +40,7 @@ RO_YES_CI = ["hoist_fold_nat"]
 RO_NO_CI = ["hoist_fold_alias"]
 YES_CI = ["hoist_qsort_uint8", "hoist_set_nat", "hoist_set_bool", "hoist_cell_loop_uint8", "hoist_cell_second_uint8",
           "hoist_cell_move_nat", "hoist_cell_jpok_uint8", "hoist_shared_bool", "hoist_map_nat"]
-NO_CI = ["hoist_escape_uint8", "hoist_push_nat", "hoist_cell_push_uint8", "hoist_cell_join_uint8", "hoist_join_uint8", "hoist_map_mixed", "hoist_fold_alias"]
+NO_CI = ["hoist_escape_uint8", "hoist_push_nat", "hoist_cell_push_uint8", "hoist_cell_join_uint8", "hoist_join_uint8", "hoist_join_bool", "hoist_map_mixed", "hoist_fold_alias"]
 
 def count(name, n="25"):
     """(fast calls, exact calls, answer, read-only calls) of the hoisted workers of garden program `name` at size n."""

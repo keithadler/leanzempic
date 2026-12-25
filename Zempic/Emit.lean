@@ -1006,7 +1006,12 @@ partial def hoistCheck (f : Name) (kidx : Nat) (path : List Nat) (destr : Std.Ha
       if let .fvar y := x then
         if let some q := st.amap[y]? then
           if (pars[i]?).getD none != some q then bad := true
-    if bad then gone (jf.getD j {})
+    -- A mixed join parameter can escape through a persistent update. A
+    -- second argument may still hold the same buffer even if the join body
+    -- captures no variables (hoist_join_bool). Reject both kinds of alias.
+    if bad then
+      if hoistCount st.amap args > 1 then modify fun s => { s with ok := false }
+      gone (jf.getD j {})
   | .cases cs =>
     if (← get).amap[cs.discr]? == some [] then modify fun s => { s with ok := false }
     for alt in cs.alts do
@@ -1219,8 +1224,12 @@ def hsLetValue (v : LetValue .pure) (letTy : Expr) (letId : FVarId) : EmitM (Str
     -- A call to the function being printed that hands on the hoisted array: it stays in the hoisted worker.
     let hoist? := (← get).hoist
     let cur := (← get).cur
+    -- A lazy copy can detach on the first write. Re-enter through the
+    -- checked wrapper instead of carrying the old buffer across that call.
+    let shares := (← get).shares
     let selfH := match hoist? with
-      | some h => c == cur && hoistSimpleAt h.amap h.path argsRaw h.kidx
+      | some h => c == cur && !shares.contains (cur, letId, h.kidx) &&
+          hoistSimpleAt h.amap h.path argsRaw h.kidx
       | none => false
     let unrolled ← tryUnroll c letId argsRaw
     if let some (hs, ptys, ret, free) := unrolled then

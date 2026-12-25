@@ -434,3 +434,14 @@ This does not establish the invariant for every LCNF path or the correctness
 of the full analysis. The assumptions above still apply, including to direct
 boxed bucket reads and writes. These check bounds and node representation,
 and writes require a nonnegative ownership marker before taking the fast path.
+
+### Mixed join arguments and buffer lifetime
+
+If one jump hands the tracked buffer to two parameters and one of those
+parameters can also receive another array, a persistent write through that
+parameter can invalidate the direct buffer used by the other. Checking just
+the free variables of the join missed this case in `hoist_join_bool`.
+The emitter now rejects hoisting when a mixed jump forwards the buffer
+more than once. A recursive call that gets a lazy copy in the tracked slot
+must also recheck the buffer through the ordinary wrapper. CI checks both
+the observable results and the absence of the unsafe fast worker.
