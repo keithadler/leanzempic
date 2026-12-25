@@ -445,3 +445,23 @@ The emitter now rejects hoisting when a mixed jump forwards the buffer
 more than once. A recursive call that gets a lazy copy in the tracked slot
 must also recheck the buffer through the ordinary wrapper. CI checks both
 the observable results and the absence of the unsafe fast worker.
+
+### Ownership across incoming edges
+
+[OwnershipProofs.lean](Zempic/OwnershipProofs.lean) tracks array ownership
+at paths of constructor names and field indices. The compiler uses the same
+total `AV.meet`, `AV.cap`, `meetOpt`, `handOver` and `captureValue` definitions
+as the proofs.
+
+* `meet_sound` requires a retained array claim to exist on both inputs.
+  `cap_sound` shows the nesting limit cannot introduce a claim.
+* `all_incoming` extends this result to an arbitrary list of slot updates.
+  `join_transfer` shows every supplied variable occurs once, is dead after
+  the jump and gives up its claim as a capture.
+* `join_preserves_live` proves a write through a merged array parameter
+  leaves the caller's live cells unchanged, assuming the caller's initial
+  ownership facts exclude sharing with distinct live variables.
+
+The list covers the edges supplied to the fold. Completeness of the LCNF
+walk, liveness through closures, initial heap uniqueness, and correspondence
+between emitted Haskell and this heap model remain proof obligations.

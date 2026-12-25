@@ -57,7 +57,9 @@ jobs:
           cabal --version
 
       - name: Build the Lean library
-        run: lake build Zempic
+        run: |
+          lake build Zempic
+          lake env lean tests/CheckProofs.lean
 
       - name: Check toolchain and generated runtime
         run: |
@@ -84,6 +86,19 @@ jobs:
         if: ${{ !inputs.measure_upstream }}
         run: python3 bench/realworld/compare.py --stdlib --smoke
 
+      - name: Check out Batteries v4.36.0
+        if: inputs.measure_upstream
+        uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/batteries
+          ref: b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          path: build/batteries
+          persist-credentials: false
+
+      - name: Check a downstream project using Batteries
+        if: inputs.measure_upstream
+        run: python3 tests/adoption.py build/batteries build/adoption.json
+
       - name: Verify fixtures and measure upstream workloads
         if: inputs.measure_upstream
         run: |
@@ -98,6 +113,7 @@ jobs:
           name: upstream-${{ matrix.os }}-${{ github.sha }}
           path: |
             build/realworld/measurements.json
+            build/adoption.json
             build/realworld/maps.json
             build/realworld/collections.json
           if-no-files-found: error

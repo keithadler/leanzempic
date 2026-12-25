@@ -1003,10 +1003,16 @@ and `Quot.sound`):
 * `Zempic.Proofs.coerce_*`: a cast between equal types is the identity, so typed code gets no casts,
   and casts into and out of `Any` are exactly `zo` and `zu`.
 
-**Not proved:** that the emitted Haskell means what the Lean did (the main traversals are `partial`,
-so proofs see them as opaque), that the ownership analysis is sound, and that the `Word` fast path
-agrees with `Nat` (that is Haskell code). Those rest on the tests above. The ownership analysis in
-particular is argued and tested, not verified.
+Lean also checks the byte-slice model, checked arithmetic with fallback and
+[ownership across incoming edges](SOUNDNESS.md#ownership-across-incoming-edges).
+For example, if a merged parameter retains an array claim, every supplied
+edge must support it. CI [checks axiom dependencies](tests/CheckProofs.lean)
+for the selected theorems. The earlier Tenet count above excludes these additions.
+
+**Open proof obligations** include the complete ownership analysis, equivalence
+of the Haskell runtime to the Lean models, and semantics preservation through
+the emitter. [Release qualification](docs/RELEASE.md) tests those boundaries
+with differential runs and a separate Lake project using Batteries.
 
 ## Repository layout
 

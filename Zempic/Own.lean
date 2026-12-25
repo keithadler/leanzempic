@@ -43,14 +43,20 @@ def AV.isTop : AV → Bool
   | _ => false
 
 /-- The most that two values both guarantee. -/
-partial def AV.meet : AV → AV → AV
+def AV.meet : AV → AV → AV
   | .own, .own => .own
   | .con c fs, .con d gs =>
-    if c == d && fs.size == gs.size then
-      let hs := (fs.zip gs).map fun (a, b) => AV.meet a b
+    if h : c = d ∧ fs.size = gs.size then
+      let hs := fs.mapFinIdx fun i _ hi =>
+        AV.meet fs[i] (gs[i]'(by omega))
       if hs.all AV.isTop then .top else .con c hs
     else .top
   | _, _ => .top
+termination_by a _ => sizeOf a
+decreasing_by
+  have := Array.sizeOf_getElem fs i hi
+  simp only [AV.con.sizeOf_spec]
+  omega
 
 /-- How deeply nested constructor cells are tracked. A loop with `k` mutable variables nests its
 state `k` levels deep in `MProd` cells, so this bounds how many variables a loop may have and still
@@ -58,9 +64,10 @@ keep ownership of an array. It exists so the fixpoint is finite, not because dee
 def maxDepth : Nat := 12
 
 /-- Limit nesting, so the fixpoint is finite. -/
-partial def AV.cap (d : Nat) : AV → AV
-  | .con c fs => if d == 0 then .top else .con c (fs.map (AV.cap (d - 1)))
-  | v => v
+def AV.cap : Nat → AV → AV
+  | 0, .con .. => .top
+  | d + 1, .con c fs => .con c (fs.map (AV.cap d))
+  | _, v => v
 
 /-- A set of variables. -/
 abbrev FVS := Std.HashSet FVarId
@@ -243,6 +250,10 @@ def handOver (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : Arg .pure
     if occurrences args x == 1 && !later.contains x then env.getD x .top else .top
   | _ => .top
 
+/-- A capture cannot retain ownership if also supplied explicitly. -/
+def captureValue (env : Env) (args : Array (Arg .pure)) (x : FVarId) : AV :=
+  if occurrences args x == 0 then env.getD x .top else .top
+
 /-- Forget the ownership of every variable among the arguments. -/
 def eraseArgs (env : Env) (args : Array (Arg .pure)) : Env :=
   args.foldl (fun e a => match a with | .fvar x => e.erase x | _ => e) env
@@ -288,7 +299,7 @@ partial def walk (f : Name) (jf : Std.HashMap FVarId FVS) (c : Code .pure) (env 
     -- expression may have stored the array elsewhere. If it is also passed
     -- explicitly, neither the parameter nor the capture can claim it.
     for x in captureIds later, i in [:later.size] do
-      let v := if occurrences args x == 0 then env.getD x .top else .top
+      let v := captureValue env args x
       noteJp f j (args.size + i) v
   | .return x => noteRet f (env.getD x .top)
   | .cases cs =>

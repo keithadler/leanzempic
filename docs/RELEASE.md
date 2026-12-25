@@ -29,6 +29,48 @@ the artifacts for that SHA. Timing fluctuations alone do not fail CI.
 | External code | Seven upstream fixtures match. Both Std map implementations agree with the independent dictionary model. Inspect the five-round samples from both hosts. |
 | Translation | The Lean kernel accepts the slice theorem. Compiled Lean and generated code match the independent byte model on every case. |
 
+## Downstream review
+
+The [previous baseline](https://github.com/keithadler/leanzempic/actions/runs/51818379248)
+qualified commit `43b35d2` under the earlier automated checks. Its clean
+checkout passed the starter on macOS arm64. The new local integration
+passed 132 cases on Lean 4.36.0 and GHC 9.14.1. Independent user feedback
+is pending. Neither a CI run nor using third-party code supplies that feedback.
+
+From a fresh checkout of the candidate, run these commands with Git, Python 3,
+elan and GHC available.
+
+```sh
+set -e
+tools/zempic doctor
+python3 tests/consumer.py
+git clone --depth 1 --branch v4.36.0 https://github.com/leanprover-community/batteries.git build/batteries
+python3 tests/adoption.py build/batteries build/adoption.json
+```
+
+The driver verifies the dependency revision and creates a separate Lake
+project in a path containing spaces. It inserts zero to 1,024 items into
+Batteries' pairing heap. Lean and generated Haskell must reproduce the entire
+sorted sequence encoded in base 54, including duplicates. Digits are 1–53
+with a leading 1. The independent Python model gives the following SHA-256
+over the newline-joined decimal results, without a trailing newline.
+
+```
+dc4b28fd51f102fb86b93151a1ea10af4c90a5a3f3e84bce17311864518e96bf
+```
+
+Record the downstream reviewer's report with the exact commit, clean tree,
+`adoption.json`, starter outcome, any setup workarounds and unresolved issues.
+The automated workflow archives its own copy for each platform.
+
+## Upgrade from the preview
+
+Keep Lake and Cabal at matching versions. Both remain at 0.1.0 during
+development. Before tagging, set both to 1.0.0 and requalify that commit.
+Rebuild the Lake dependency and regenerate every exported module with the
+matching runtime. Remove stale GHC objects from previous builds. Recheck
+the application against Lean before enabling optional performance settings.
+
 ## Local reproduction
 
 Run from the repository root with the documented prerequisites installed.
@@ -38,6 +80,7 @@ The complete qualification is intentionally more expensive than normal CI.
 set -e
 tools/zempic doctor
 lake build Zempic
+lake env lean tests/CheckProofs.lean
 python3 tools/gen_runtime.py --check
 python3 bench/realworld/adapt.py --check
 python3 tests/fuzz_diagnostics.py

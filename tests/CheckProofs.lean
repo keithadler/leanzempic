@@ -1,0 +1,12 @@
+import Zempic
+
+open Lean in
+run_cmd do
+  let targets := [``Zempic.mangle_injective, ``Zempic.Proofs.sliceModel_eq,
+    ``Zempic.Checked.Expr.correct, ``Zempic.Checked.Expr.with_fallback,
+    ``Zempic.Own.update_preserves_live, ``Zempic.Own.all_incoming,
+    ``Zempic.Own.transfer_sound, ``Zempic.Own.join_preserves_live]
+  for target in targets do
+    for ax in ← collectAxioms target do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{target} depends on unexpected axiom {ax}"

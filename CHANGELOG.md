@@ -5,6 +5,11 @@ everything is pre-release (`0.1.0`).
 
 ## Unreleased
 
+* Prove ownership transfer through merged parameters and audit axiom dependencies.
+* Exercise an external Batteries priority queue in a fresh Lake project during
+  qualification. See the [downstream review](docs/RELEASE.md#downstream-review).
+* Include the Apache license in the runtime source distribution.
+
 * Correct the erased proof argument in `ByteArray.set` and the result type of
   `ByteArray.usize`. Add `uset`, equality, slice copies, extraction and append.
 * Prove the clipped slice model agrees with Lean and compare generated code
