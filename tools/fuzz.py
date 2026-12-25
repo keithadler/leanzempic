@@ -152,14 +152,17 @@ def one(seed, nfun):
         return "lean", (p.stdout + p.stderr)[-1500:]
     # lean also prints warnings on stdout; the results are the `k n value` lines
     want = "\n".join(l for l in p.stdout.splitlines() if re.fullmatch(r"\d+ \d+ \d+", l))
-    if not want:
-        return "lean", p.stdout[-1500:]
+    rows = [line.split()[:2] for line in want.splitlines()]
+    if rows != [[str(k), str(n)] for k in range(nfun) for n in NS]:
+        return "lean", "incomplete or reordered reference output: " + p.stdout[-1500:]
     exe = os.path.join(OUT, mod + ".exe")
     g = run([os.path.join(ROOT, "tools", "zghc"), "-v0", "-i" + OUT, "-outputdir", os.path.join(OUT, "o" + str(seed)),
              hp, "-o", exe], cwd=ROOT, timeout=900)
     if g.returncode != 0:
         return "ghc", (g.stdout + g.stderr)[-2500:]
     h = run([exe], timeout=300)
+    if h.returncode:
+        return "runtime", f"exit {h.returncode}: {h.stderr[-1500:]}"
     got = h.stdout.strip()
     if not got or got != want:
         wl, gl = want.split("\n"), got.split("\n")
@@ -172,6 +175,8 @@ if __name__ == "__main__":
     first = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 5
     nfun = int(sys.argv[3]) if len(sys.argv) > 3 else 12
+    if first < 0 or count < 1 or nfun < 1:
+        sys.exit("Use a nonnegative first seed and positive seed and function counts")
     bad = 0
     for seed in range(first, first + count):
         kind, info = one(seed, nfun)

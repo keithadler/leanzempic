@@ -16,7 +16,7 @@
 -- type still works on either; an unboxed array just hands back a freshly boxed element.
 {-# LANGUAGE BangPatterns, FlexibleContexts, MagicHash, UnboxedTuples #-}
 module Zempic.Arr
-  ( Arr, aEmpty, aEmptyK, aReplicate, aReplicateK, aLength, aGet, aSet, aPush, aPop, aSwap
+  ( Arr, aEmpty, aEmptyK, aReplicate, aReplicateK, aLength, aGetBox, aSetBoxU, aGet, aSet, aPush, aPop, aSwap
   , aToList, aFromList, aFromListK
   , aSetU, aPushU, aPopU, aSwapU, aDeopt, aShare
   , aRangeW, aDeoptW, aGetW, aGetWU, aGetWI, aGetWIS, aPushFromU, aPushUW, aSetUW, aSetUWB, aSetUWBF
@@ -299,6 +299,28 @@ bufClone :: Buf -> Int -> IO Buf
 bufClone b n = do
   cap <- bufCap b
   bufGrow b n cap
+
+-- Boxed buckets are common in Std maps. Keep the direct node path small
+-- enough to inline, leaving all shared and typed cases to the usual code.
+aGetBox :: Arr -> Int -> Any -> IO Any
+aGetBox arr i d
+  | (fromIntegral i :: Word) >= fromIntegral (aLen arr) = return d
+  | otherwise = do
+      node <- readIORef (aRef arr)
+      case node of
+        Direct (BBox a) _ -> unsafeRead a i
+        _ -> aGet arr i d
+{-# INLINE aGetBox #-}
+
+aSetBoxU :: Arr -> Int -> Any -> IO Bool
+aSetBoxU arr i v
+  | (fromIntegral i :: Word) >= fromIntegral (aLen arr) = return True
+  | otherwise = do
+      node <- readIORef (aRef arr)
+      case node of
+        Direct (BBox a) c | c >= 0 -> unsafeWrite a i v >> return True
+        _ -> return False
+{-# INLINE aSetBoxU #-}
 
 aGet :: Arr -> Int -> Any -> IO Any
 aGet !arr !i d

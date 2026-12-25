@@ -206,6 +206,35 @@ def lookupAV (env : Env) (a : Arg .pure) : AV :=
 def occurrences (args : Array (Arg .pure)) (x : FVarId) : Nat :=
   args.foldl (fun n a => match a with | .fvar y => if y == x then n + 1 else n | _ => n) 0
 
+/-- The same guard is used by the destructive-operation pass and its proof. -/
+def canUpdate (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : FVarId) : Bool :=
+  match env.getD a .top with
+  | .own => !later.contains a && occurrences args a == 1
+  | _ => false
+
+theorem canUpdate_spec (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : FVarId) :
+    canUpdate env args later a = true ↔
+      env.getD a .top = .own ∧ later.contains a = false ∧ occurrences args a = 1 := by
+  unfold canUpdate
+  cases env.getD a .top <;> simp
+
+/-- A destructive write preserves all live references provided the incoming
+    ownership fact rules out a distinct live variable sharing the same cell.
+    The analysis establishing that invariant remains a separate obligation. -/
+theorem update_preserves_live {Cell Value : Type} [DecidableEq Cell]
+    (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : FVarId)
+    (loc : FVarId → Cell) (heap : Cell → Value) (v : Value)
+    (unique : env.getD a .top = .own → ∀ b, later.contains b = true →
+      loc b = loc a → b = a)
+    (ok : canUpdate env args later a = true) (b : FVarId) (live : later.contains b = true) :
+    (if loc b = loc a then v else heap (loc b)) = heap (loc b) := by
+  obtain ⟨owned, dead, _⟩ := (canUpdate_spec env args later a).mp ok
+  apply ite_eq_right
+  intro eq
+  have same := unique owned b live eq
+  rw [same, dead] at live
+  contradiction
+
 /-- The ownership an argument can hand over: only if it is owned, appears once among the arguments,
 and nothing after the instruction uses it. -/
 def handOver (env : Env) (args : Array (Arg .pure)) (later : FVS) (a : Arg .pure) : AV :=
@@ -290,7 +319,7 @@ partial def step (f : Name) (d : LetDecl .pure) (env : Env) (later : FVS) : OwnM
       -- The array is argument 1, after the erased element type.
       match (args[1]? : Option (Arg .pure)) with
       | some (Arg.fvar a) =>
-        let ok := env.getD a .top == .own && !later.contains a && occurrences args a == 1
+        let ok := canUpdate env args later a
         let env' := eraseArgs env args
         if ok then
           modify fun s => { s with destr := s.destr.insert (f, d.fvarId) }

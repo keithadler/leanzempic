@@ -56,4 +56,35 @@ theorem checkMode_typo : (checkMode "exatc").toBool = false := by decide
 /-- Every real mode is accepted. -/
 theorem checkMode_valid : validModes.all (fun m => (checkMode m).toBool) = true := by decide
 
+/-- Bytes copied by the runtime after clipping both offsets. -/
+def sliceModel (src dst : Array UInt8) (i j len : Nat) : Array UInt8 :=
+  let start := min i src.size
+  let atDst := min j dst.size
+  let count := min len (src.size - start)
+  dst.extract 0 atDst ++ src.extract start (start + count) ++
+    dst.extract (atDst + count) dst.size
+
+private theorem clip_extract (a : Array UInt8) (i j : Nat) :
+    a.extract (min i a.size) (min j a.size) = a.extract i j := by
+  by_cases hi : a.size < i
+  · rw [Array.extract_eq_empty_of_le (by omega), Array.extract_eq_empty_of_le (by omega)]
+  rw [Nat.min_eq_left (by omega : i ≤ a.size)]
+  by_cases hj : a.size < j
+  · rw [Nat.min_eq_right (by omega : a.size ≤ j), Array.extract_of_size_lt hj]
+  rw [Nat.min_eq_left (by omega : j ≤ a.size)]
+
+theorem sliceModel_eq (src dst : ByteArray) (i j len : Nat) (exact : Bool) :
+    sliceModel src.data dst.data i j len = (src.copySlice i dst j len exact).data := by
+  unfold sliceModel ByteArray.copySlice
+  dsimp only
+  congr 1
+  · congr 1
+    · simpa only [Nat.zero_min] using clip_extract dst.data 0 j
+    · rw [← clip_extract src.data i (i + len)]
+      congr 1
+      omega
+  · by_cases h : j ≤ dst.data.size
+    · rw [Nat.min_eq_left h, show src.data.size - min i src.data.size = src.data.size - i by omega]
+    · rw [Array.extract_eq_empty_of_le (by omega), Array.extract_eq_empty_of_le (by omega)]
+
 end Zempic.Proofs

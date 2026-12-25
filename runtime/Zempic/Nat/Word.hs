@@ -242,8 +242,8 @@ arrGetI _ !a !i _ = arrIO (aGet (zu a) (arrIdx i) (error "leanzempic: array inde
 {-# NOINLINE arrGetI #-}
 
 arrUGet :: Any -> Any -> Word -> Any -> Any
-arrUGet _ !a !i _ = arrIO (aGet (zu a) (fromIntegral i) (error "leanzempic: array index out of range"))
-{-# NOINLINE arrUGet #-}
+arrUGet _ !a !i _ = arrIO (aGetBox (zu a) (fromIntegral i) (error "leanzempic: array index out of range"))
+{-# INLINE arrUGet #-}
 
 arrSet :: Any -> Any -> ZNat -> Any -> Any
 arrSet _ !a !i !v = arrIO (zo <$> aSet (zu a) (arrIdx i) v)
@@ -275,8 +275,10 @@ arrSetU _ !a !i v = arrIO (zo <$> aSetU (zu a) (arrIdx i) v)
 {-# NOINLINE arrSetU #-}
 
 arrUSetU :: Any -> Any -> Word -> Any -> Any -> Any
-arrUSetU _ !a !i v _ = arrIO (zo <$> aSetU (zu a) (fromIntegral i) v)
-{-# NOINLINE arrUSetU #-}
+arrUSetU _ !a !i v _ = arrIO $ do
+  done <- aSetBoxU (zu a) (fromIntegral i) v
+  if done then return a else zo <$> aSetU (zu a) (fromIntegral i) v
+{-# INLINE arrUSetU #-}
 
 arrPushU :: Any -> Any -> Any -> Any
 arrPushU _ !a v = arrIO (zo <$> aPushU (zu a) v)
@@ -858,6 +860,9 @@ baEmpty :: ZNat -> Any
 baEmpty _ = strIO (zo <$> sFromText T.empty)
 {-# NOINLINE baEmpty #-}
 
+baUSize :: Any -> Word
+baUSize a = fromIntegral (sBytes (zu a :: Str))
+
 baSize :: Any -> ZNat
 baSize a = fromIntegral (sBytes (zu a :: Str))
 
@@ -873,6 +878,17 @@ baGetF a i _ = baGet a i
 
 baUGet :: Any -> Word -> Any -> Word8
 baUGet a i _ = baGet a (fromIntegral i)
+
+baCopySlice :: Any -> ZNat -> Any -> ZNat -> ZNat -> Bool -> Any
+baCopySlice src i dst j len _ = strIO
+  (zo <$> sCopyBytes (zu src) (arrIdx i) (zu dst) (arrIdx j) (arrIdx len))
+{-# NOINLINE baCopySlice #-}
+
+baSetF :: Any -> ZNat -> Word8 -> Any -> Any
+baSetF a i b _ = baSet a i b
+
+baUSet :: Any -> Word -> Word8 -> Any -> Any
+baUSet a i b _ = baSet a (fromIntegral i) b
 
 baSet :: Any -> ZNat -> Word8 -> Any
 baSet a i b = strIO (zo <$> sSetByte (zu a) (arrIdx i) b)

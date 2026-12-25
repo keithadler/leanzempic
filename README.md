@@ -11,6 +11,12 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 
 [Start a Lake project](#try-it-in-a-new-lake-project) · [Compare seven upstream Lean programs](bench/realworld/README.md)
 
+**Road to 1.0** · [Release criteria and replay commands](docs/RELEASE.md) · [What the proofs cover](SOUNDNESS.md#byte-array-slice-copying)
+
+The release checks cover compiled standard-library code, randomized programs,
+a downstream Lake project and agreement with independent reference models.
+The project remains pre-release while qualification is pending.
+
 ### Verified SAT solving on industrial problems
 
 Leanzempic solved **147 of 183** SAT Competition 2002 industrial problems
@@ -88,6 +94,10 @@ union-find. Use an idle machine to compare performance.
 
 [Reproduce the run](bench/realworld/README.md) · [Raw samples](bench/realworld/measurements-4.36.json) · [Graph generator](docs/upstream_chart.py)
 
+The [standard-library comparison](bench/realworld/README.md#standard-library-maps)
+also compiles the installed `Std.TreeMap` and `Std.HashMap` implementations.
+A Python dictionary supplies expected results for both backends.
+
 ## Contents
 
 1. [Why this exists](#why-this-exists)
@@ -154,7 +164,12 @@ its own `clang`; if it shadows the system one, GHC's C step fails with
 
 ### Try it in a new Lake project
 
-From the repository root, run the following on macOS or Linux.
+On macOS or Linux, `tools/zempic install` links the command into
+`~/.local/bin`. Use `--bin-dir DIR` for a different location. The installer
+preserves existing programs and prints a PATH hint if needed. Keep the checkout
+in place. To uninstall, remove just the installed symlink.
+
+You can also run the CLI directly from the repository root.
 
 ```sh
 tools/zempic doctor
@@ -486,7 +501,7 @@ See [the termination benchmark](bench/termination/FULL.md) for measurements.
 | `Char` | `Word32` | `Char.ofNat` applies Lean's scalar-value rule |
 | `Int` | `Integer` | `/` and `%` are Euclidean as in Lean; `Int.tdiv`, `fdiv` and friends too; `cases` on `ofNat`/`negSucc` works |
 | `Float` | `Double` | `Float.ofScientific` is correctly rounded, `toUInt*` saturates and sends NaN to 0 |
-| `ByteArray` | the string buffer, bytes only | `push`, `get!`, `set!`, `size` |
+| `ByteArray` | the string buffer, bytes only | `push`, `get!`, `get`, `uget`, `set!`, `set`, `uset`, `size`, `usize`, equality, `copySlice`, `extract`, append |
 | `Thunk α` | a lazy box | |
 | a structure with one relevant field (`String.Pos`) | the field itself | Lean's own representation; declaring it as a constructor would be a type lie |
 | `String` | shared UTF-8 buffer ([`Zempic.Str`](runtime/Zempic/Str.hs)), held as `Any` | byte sizes and ordering match Lean |
@@ -708,7 +723,7 @@ Supported (each has tests that compare with native Lean):
 * user structures, enums, recursive inductives, `Option`, `MProd`, generic user inductives
 * `List` (as native lists) and `Prod`
 * `Array` (persistent, with in-place updates where proved safe)
-* `String` (the subset above)
+* `String` and `ByteArray` (the subsets above)
 * closures (partial and over-application), join points, self-recursive functions
 * `for` and `while` loops (they compile to recursive functions over `MProd` state)
 * the fusion combinators listed above
@@ -1174,3 +1189,11 @@ time or you just want to see the work continue, donations in Ethereum are welcom
 
 ETH on Ethereum mainnet. Nothing is expected, and the project stays free either way. Bug reports,
 benchmarks on your own code and pull requests help just as much.
+
+### Short-lived command-line programs
+
+For short single-threaded jobs, try `ZEMPIC_RTS=short tools/zghc ...`.
+It sets `-A8m -O32m -V0` to reduce startup costs and disable timer ticks.
+Use the usual settings for concurrent programs that need timer-driven scheduling.
+Large allocation-heavy jobs can benefit from the default larger nursery.
+See the [arithmetic and ownership proof scope](SOUNDNESS.md#checked-arithmetic-and-the-ownership-guard).

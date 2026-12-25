@@ -64,3 +64,31 @@ Regenerate the chart from the checked-in samples with `python3 docs/upstream_cha
 
 The [historical report](RESULTS.md) used separate executables and a different
 timing method. Run the current harness on an idle host for performance comparisons.
+
+## Standard-library maps
+
+Run `python3 bench/realworld/compare.py --stdlib --rounds 5` to compare
+compiled Lean and Leanzempic on the installed Lean toolchain’s `Std.TreeMap`
+and `Std.HashMap`. The [driver](Maps.lean) is local. The map implementations
+come directly from Std. Both receive the same sequence of inserts and updates,
+followed by key-weighted lookups including an absent key. Python computes the
+expected checksum independently using a dictionary before timing the binaries.
+
+`--stdlib --smoke` checks 0, 1, 4,092, 4,093, 4,094 and 16,375 inserts.
+The timed run uses 250,000 inserts with 4,093 distinct keys. Every sample
+must match the reference. Results go to `build/realworld/maps.json`.
+The source digest covers imports and driver code. The Lean version and commit
+identify the imported library. This workload measures a particular mix of
+updates and lookups and does not characterize every map operation.
+
+### Local validation on Lean 4.36.0 and GHC 9.14.1
+
+Both map implementations matched the independent checksum of 2,080,644,424,043
+in every 250,000-insert run. The one-minute load average was 60 on this macOS
+arm64 host. Treat the [five paired samples](maps-4.36.json) as provisional.
+The HashMap gap deserves a repeat on a quiet machine before profiling.
+
+| Library | Native Lean median (ms) | Leanzempic median (ms) |
+|---|---:|---:|
+| Std.TreeMap | 126.18 | 184.47 |
+| Std.HashMap | 21.68 | 92.18 |

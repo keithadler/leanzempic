@@ -49,7 +49,7 @@ def one(name):
     open(f"{d}/emit.lean", "w").write(head + fuse + body + f'\n\n#zempic entry to "build/garden/{name}/Out.hs"\n')
     rc, out = sh(f"{lean} --run {d}/{name}.lean", env=lake_env)
     want = "\n".join(l for l in out.splitlines() if re.match(r"^\d+ \d+$", l.strip())).strip()
-    if rc != 0 or not want.startswith("0 "):
+    if rc != 0 or [int(line.split()[0]) for line in want.splitlines()] != NS:
         return name, "NATIVE", out.strip().splitlines()[:2]
     rc, out = sh(f"{lean} {d}/emit.lean", env=lake_env)
     if rc != 0 or "wrote" not in out:
@@ -90,3 +90,5 @@ if __name__ == "__main__":
         for l in info: print(f"          {l[:200]}")
     print(counts)
     json.dump([(n, s, i) for n, s, i in res], open(os.path.join(B, "results.json"), "w"), indent=1)
+    if not names or counts.get("OK", 0) != len(names):
+        sys.exit(1)

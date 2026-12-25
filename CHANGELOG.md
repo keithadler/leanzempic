@@ -5,6 +5,14 @@ everything is pre-release (`0.1.0`).
 
 ## Unreleased
 
+* Correct the erased proof argument in `ByteArray.set` and the result type of
+  `ByteArray.usize`. Add `uset`, equality, slice copies, extraction and append.
+* Prove the clipped slice model agrees with Lean and compare generated code
+  against a Python bytes model. See [the trust boundary](SOUNDNESS.md#byte-array-slice-copying).
+* Check complete, ordered differential results and fail on crashed processes.
+  Add [release qualification](docs/RELEASE.md) and benchmarks of Std maps.
+* Install the project CLI with `tools/zempic install` without replacing existing tools.
+
 * Preserve unique array ownership across join-point captures when every incoming jump agrees.
   Fall back to persistent updates if the analysis runs out of iterations.
 * Copy a shared array straight into the grown buffer on the first append. Fill typed buffers

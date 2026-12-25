@@ -1,0 +1,77 @@
+name: Release qualification
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platforms:
+    uses: ./.github/workflows/ci.yml
+    with:
+      measure_upstream: true
+
+  extended:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        suite: [garden0, garden1, garden2, garden3, garden4, garden5, garden6, garden7, 1, 17, 33, 49, 65, 81, 97, 113]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.14.1'
+      - name: Verify baseline
+        run: |
+          lake build Zempic
+          tools/zempic doctor
+          test "$(ghc --numeric-version)" = 9.14.1
+      - name: Run all features or a deterministic differential shard
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+          GARDEN_OPT: -O2
+          GARDEN_FUSE: '1'
+        run: |
+          set -eo pipefail
+          if [[ "$SUITE" == garden* ]]; then
+            python3 - "${SUITE#garden}" <<'PYTHON' | tee coverage.log
+          import subprocess, sys
+          from garden.programs import P
+          if len(P) < 224:
+              sys.exit("Garden inventory shrank")
+          selected = sorted(P)[int(sys.argv[1])::8]
+          subprocess.run([sys.executable, "garden/run.py", *selected], check=True)
+          PYTHON
+          else
+            python3 tools/fuzz.py "$SUITE" 16 16 | tee coverage.log
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ matrix.suite }}-${{ github.sha }}
+          path: |
+            coverage.log
+            build/garden/results.json
+            build/fuzz/*.lean
+            build/fuzz/*Main.hs
+          if-no-files-found: warn
+
+  evidence:
+    runs-on: ubuntu-latest
+    needs: [platforms, extended]
+    if: always()
+    steps:
+      - name: Require all checks on main
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "${{ needs.platforms.result }}" = success
+          test "${{ needs.extended.result }}" = success
+          echo "Automated checks passed for $GITHUB_SHA. See docs/RELEASE.md for manual review." >> "$GITHUB_STEP_SUMMARY"

@@ -193,11 +193,15 @@ def prims : List (Name × String × List String × String) :=
   , (`Thunk.get, "thunkGet", ["Any", "Any"], "Any")
   , (`mixHash, "mixHash", ["Word64", "Word64"], "Word64")
   , (`ByteArray.emptyWithCapacity, "baEmpty", ["ZNat"], "Any"), (`ByteArray.mkEmpty, "baEmpty", ["ZNat"], "Any")
-  , (`ByteArray.size, "baSize", ["Any"], "ZNat"), (`ByteArray.usize, "baSize", ["Any"], "ZNat")
+  , (`ByteArray.size, "baSize", ["Any"], "ZNat"), (`ByteArray.usize, "baUSize", ["Any"], "Word")
+  , (`ByteArray.beq, "strEq", ["Any", "Any"], "Bool")
+  , (`ByteArray.decEq, "strEq", ["Any", "Any"], "Bool")
+  , (`ByteArray.copySlice, "baCopySlice", ["Any", "ZNat", "Any", "ZNat", "ZNat", "Bool"], "Any")
   , (`ByteArray.push, "baPush", ["Any", "Word8"], "Any")
   , (`ByteArray.get!, "baGet", ["Any", "ZNat"], "Word8"), (`ByteArray.get, "baGetF", ["Any", "ZNat", "Any"], "Word8")
   , (`ByteArray.uget, "baUGet", ["Any", "Word", "Any"], "Word8")
-  , (`ByteArray.set!, "baSet", ["Any", "ZNat", "Word8"], "Any"), (`ByteArray.set, "baSet", ["Any", "ZNat", "Word8"], "Any")
+  , (`ByteArray.set!, "baSet", ["Any", "ZNat", "Word8"], "Any"), (`ByteArray.set, "baSetF", ["Any", "ZNat", "Word8", "Any"], "Any")
+  , (`ByteArray.uset, "baUSet", ["Any", "Word", "Word8", "Any"], "Any")
   , (`Bool.true, "True", [], "Bool"), (`Bool.false, "False", [], "Bool") ]
 
 /-- Fixed-width integer types: Lean name, runtime prefix, Haskell type. Must match

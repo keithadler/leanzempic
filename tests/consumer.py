@@ -12,6 +12,16 @@ for key in ("LEAN_PATH", "LEAN_SRC_PATH", "LEAN_SYSROOT"):
     env.pop(key, None)
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp).resolve()
+    bindir = work / "local bin"
+    for _ in range(2):
+        subprocess.run([tool, "install", "--bin-dir", bindir], cwd=work, env=env, check=True)
+    original = tool
+    tool = bindir / "zempic"
+    occupied = work / "occupied"
+    occupied.mkdir()
+    (occupied / "zempic").write_text("existing app")
+    refused = subprocess.run([original, "install", "--bin-dir", occupied], capture_output=True)
+    assert refused.returncode and (occupied / "zempic").read_text() == "existing app"
     dest = work / "Lean consumer"
     subprocess.run([tool, "new", dest.name], cwd=work, env=env, check=True)
     example = dest / "Example.lean"

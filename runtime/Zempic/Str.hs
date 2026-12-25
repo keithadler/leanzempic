@@ -11,7 +11,7 @@
 -- Keeping the count in the buffer, not in a separate mutable cell, keeps appends allocation-light.
 module Zempic.Str
   ( Str, sFromText, sFromIntegral, sAppendIntegral, sToText, sBytes, sChars, sAppend, sPush, sEq, sLt, sLe
-  , sByteAt, sCharAt, sCharWidthAt, sExtract, sPushn, sPushByte, sSetByte, sPrev, sHash, sMemEq
+  , sByteAt, sCharAt, sCharWidthAt, sExtract, sPushn, sPushByte, sCopyBytes, sSetByte, sPrev, sHash, sMemEq
   ) where
 
 import qualified Data.ByteString as B
@@ -250,6 +250,32 @@ sPushn s c k
 -- | Append one raw byte (a ByteArray push). The character count is not meaningful for byte arrays.
 sPushByte :: Str -> Word8 -> IO Str
 sPushByte s b = appendWith s 1 0 $ \p -> pokeByteOff p 0 b
+
+-- | ByteArray.copySlice. See Zempic.Proofs.sliceModel_eq. A fresh target
+-- preserves old versions even when both arguments share a backing buffer.
+sCopyBytes :: Str -> Int -> Str -> Int -> Int -> IO Str
+sCopyBytes (Str (Buf sf _) sn _) i dst@(Str (Buf df _) dn _) j len
+  | count == 0 = return dst
+  | count > maxBound - hdr - atDst = ioError (userError "ByteArray.copySlice: size overflow")
+  | otherwise = do
+      buf@(Buf out _) <- newBuf size
+      unsafeWithForeignPtr out $ \base -> do
+        let p = base `plusPtr` hdr
+        unsafeWithForeignPtr df $ \d -> do
+          copyBytes p (d `plusPtr` hdr) atDst
+          if end < dn
+            then copyBytes (p `plusPtr` end) (d `plusPtr` (hdr + end)) (dn - end)
+            else return ()
+        unsafeWithForeignPtr sf $ \src ->
+          copyBytes (p `plusPtr` atDst) (src `plusPtr` (hdr + start)) count
+        poke (castPtr base :: Ptr Int) size
+      return (Str buf size 0)
+  where
+    start = min i sn
+    atDst = min j dn
+    count = min len (sn - start)
+    end = atDst + count
+    size = max dn end
 
 -- | A copy with byte @i@ replaced (a ByteArray set); out-of-range leaves the array unchanged.
 sSetByte :: Str -> Int -> Word8 -> IO Str

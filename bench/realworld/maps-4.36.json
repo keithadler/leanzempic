@@ -1,0 +1,79 @@
+{
+  "lean": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "ghc": "9.14.1",
+  "platform": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "rts": "-A256m -O1g",
+  "source_sha256": "c4b539507d9a3cbf28f347f6db187108b894f1f1a0e5adb96794b841c8c51bb2",
+  "results": {
+    "Std.TreeMap": {
+      "size": 250000,
+      "answer": 2080644424043,
+      "samples_ms": [
+        {
+          "native": 116.369625,
+          "generated": 154.310208
+        },
+        {
+          "generated": 167.51725,
+          "native": 121.718666
+        },
+        {
+          "native": 128.812458,
+          "generated": 186.905042
+        },
+        {
+          "generated": 185.05975,
+          "native": 135.149667
+        },
+        {
+          "native": 126.183041,
+          "generated": 184.471834
+        }
+      ],
+      "load": [
+        60.05419921875,
+        114.54541015625,
+        135.119140625
+      ],
+      "median_ms": {
+        "native": 126.183041,
+        "generated": 184.471834
+      }
+    },
+    "Std.HashMap": {
+      "size": 250000,
+      "answer": 2080644424043,
+      "samples_ms": [
+        {
+          "generated": 78.280792,
+          "native": 19.29375
+        },
+        {
+          "native": 21.677208,
+          "generated": 95.5555
+        },
+        {
+          "generated": 92.177625,
+          "native": 21.865125
+        },
+        {
+          "native": 20.818708,
+          "generated": 89.280917
+        },
+        {
+          "generated": 103.559542,
+          "native": 23.480292
+        }
+      ],
+      "load": [
+        60.05419921875,
+        114.54541015625,
+        135.119140625
+      ],
+      "median_ms": {
+        "native": 21.677208,
+        "generated": 92.177625
+      }
+    }
+  }
+}

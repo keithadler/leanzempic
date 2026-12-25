@@ -67,9 +67,23 @@ name = "Example"
     print(f"Created {dest}\nRun: sh {shlex.quote(str(dest / 'run.sh'))}")
 
 
+def install(directory):
+    directory = directory.expanduser().resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / "zempic"
+    source = Path(__file__).resolve()
+    if not (target.is_symlink() and target.resolve() == source):
+        target.symlink_to(source)
+    print(f"Installed {target} (linked to this checkout)")
+    if shutil.which("zempic") != str(target):
+        print(f'Add this to your shell profile: export PATH={shlex.quote(str(directory))}:"$PATH"')
+
+
 parser = argparse.ArgumentParser(description=__doc__)
 commands = parser.add_subparsers(dest="action", required=True)
 commands.add_parser("doctor", help="check Lean, Lake, GHC and runtime dependencies")
+link = commands.add_parser("install", help="link this CLI into a user bin directory")
+link.add_argument("--bin-dir", type=Path, default=Path.home()/".local/bin")
 new = commands.add_parser("new", help="create a Lake project using this local checkout")
 new.add_argument("directory", type=Path)
 args = parser.parse_args()
@@ -77,8 +91,11 @@ if args.action == "doctor":
     doctor()
 else:
     try:
-        create(args.directory)
-    except FileExistsError:
-        sys.exit(f"Refusing to overwrite {args.directory}. Choose a new directory.")
+        if args.action == "install":
+            install(args.bin_dir)
+        else:
+            create(args.directory)
+    except FileExistsError as error:
+        sys.exit(f"Refusing to overwrite {error.filename2 or error.filename}. Choose a new directory.")
     except OSError as error:
-        sys.exit(f"Unable to create the project: {error}")
+        sys.exit(f"Unable to {args.action}: {error}")

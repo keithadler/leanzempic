@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      measure_upstream:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       measure_upstream:
@@ -61,8 +66,12 @@ jobs:
 
       - name: Test compiler diagnostics and downstream Lake integration
         run: |
+          python3 tests/fuzz_diagnostics.py
           python3 tests/command.py
           python3 tests/consumer.py
+
+      - name: Check byte-array translation against a separate model
+        run: python3 tests/translation.py
 
       - name: Verify upstream adapters
         run: python3 bench/realworld/adapt.py --check
@@ -71,16 +80,24 @@ jobs:
         if: ${{ !inputs.measure_upstream }}
         run: python3 bench/realworld/compare.py --smoke
 
+      - name: Compare Lean standard library maps with a Python dictionary
+        if: ${{ !inputs.measure_upstream }}
+        run: python3 bench/realworld/compare.py --stdlib --smoke
+
       - name: Verify fixtures and measure upstream workloads
         if: inputs.measure_upstream
-        run: python3 bench/realworld/compare.py --rounds 5
+        run: |
+          python3 bench/realworld/compare.py --rounds 5
+          python3 bench/realworld/compare.py --stdlib --rounds 5
 
       - name: Save upstream measurements
         if: inputs.measure_upstream
         uses: actions/upload-artifact@v4
         with:
           name: upstream-${{ matrix.os }}-${{ github.sha }}
-          path: build/realworld/measurements.json
+          path: |
+            build/realworld/measurements.json
+            build/realworld/maps.json
           if-no-files-found: error
 
       - name: Build the runtime package

@@ -391,3 +391,46 @@ at n = 2e6). `arrUSetBUW` therefore decides in line whether the write was done a
 
 Until then, treat in-place array updates as the one part of leanzempic whose correctness rests on
 testing rather than on construction, and keep `zempic.own false` in mind when debugging a wrong result.
+
+## Byte-array slice copying
+
+`Zempic.Proofs.sliceModel_eq` proves that clipping source and destination
+offsets, shortening the copy to the available source bytes and concatenating
+prefix, copied bytes and suffix agrees with the Lean 4.36 definition of
+`ByteArray.copySlice` for all arrays, offsets, lengths and capacity flags.
+The flag affects allocation policy and the model observes only the bytes.
+
+`sCopyBytes` in `runtime/Zempic/Str.hs` implements that layout with a fresh
+buffer for nonempty copies. Even overlapping slices of one buffer have
+snapshot semantics. A zero-length copy returns the previous version.
+The code assumes 64-bit indices, valid runtime buffers and allocation success.
+The Lean theorem covers the array model. Pointer arithmetic, raw memory copies,
+the generated bindings, the FFI and GHC remain trusted.
+
+`python3 tests/translation.py` exercises 4,096 deterministic inputs against
+a separate Python bytes model. It checks compiled Lean, automatic overflow
+fallback and the exact backend. A smaller result also calls the word backend
+directly. The larger result encodes the original inputs, intermediate updates,
+a slice followed by append and two equality tests. The finite comparisons
+provide evidence about the executable implementation. They do not establish
+a general translation theorem.
+
+## Checked arithmetic and the ownership guard
+
+[Arithmetic.lean](Zempic/Arithmetic.lean) models the low 64 bits and the
+carry or high half used by checked addition and multiplication. It also
+models saturating subtraction and the zero-divisor behavior of division and
+remainder. `Expr.correct` proves that a successful word evaluation agrees
+with Nat for every expression in this fragment. `Expr.with_fallback` proves
+agreement when a rejected expression is recomputed exactly, including when
+only an intermediate value overflowed. GHC primops, the printer and exception
+handling remain trusted. `natCompare` in the property tests checks actual
+Haskell operations against an Integer oracle.
+
+[Own.lean](Zempic/Own.lean) uses `canUpdate` at the destructive update site.
+`canUpdate_spec` characterizes acceptance and `update_preserves_live` proves
+the heap frame property for a write under the incoming uniqueness invariant.
+This does not establish the invariant for every LCNF path or the correctness
+of the full analysis. The assumptions above still apply, including to direct
+boxed bucket reads and writes. These check bounds and node representation,
+and writes require a nonnegative ownership marker before taking the fast path.
