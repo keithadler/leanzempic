@@ -1010,6 +1010,11 @@ edge must support it. Lean checks [array histories and field access](SOUNDNESS.m
 including writes after repeated transfers of a private array. CI [checks axiom dependencies](tests/CheckProofs.lean)
 for the selected theorems. The earlier Tenet count above excludes these additions.
 
+[Arithmetic translation](SOUNDNESS.md#arithmetic-translation) covers the
+printed calls and modeled results for closed Nat expressions using addition,
+subtraction, multiplication, division and remainder. CI compiles samples of
+the printed expressions and tests the full export path separately.
+
 **Open proof obligations** include the complete ownership analysis, equivalence
 of the Haskell runtime to the Lean models, and semantics preservation through
 the emitter. [Release qualification](docs/RELEASE.md) tests those boundaries

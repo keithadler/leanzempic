@@ -493,3 +493,36 @@ does not derive reachability through nested heap objects or suspended calls.
 The separate constructor and join theorems do not establish that every
 LCNF execution induces such a history. A complete compiler proof also needs
 semantics for the target and a correspondence proof for emitted operations.
+
+## Arithmetic translation
+
+[Translation.lean](Zempic/Translation.lean) proves `Expr.translation` for every
+closed tree of natural literals, addition, saturating subtraction, multiplication,
+division and remainder. It uses the compiler's `primitive?`, `natLiteral` and
+`apply` on fully applied, typed operands. Changing a primitive name, its argument
+order or the relevant call syntax can break the proof.
+
+The theorem gives two target syntax trees. Their rendered strings and result
+types equal the fragment printer's outputs. In the target model, running the
+word tree and retrying the exact tree on overflow gives the source value.
+[Printed.lean](tests/Printed.lean) exercises those strings with GHC.
+[nat_translation.py](tests/nat_translation.py) separately exercises the normal
+compiler, using a Python oracle and compiled Lean on the same inputs.
+
+The model starts with `Checked.Expr`, not arbitrary Lean declarations. Its
+printer composes the production helpers directly. Proving the complete
+translation requires connecting LCNF bindings, closures, control flow,
+recursion, specialization and mutation to target semantics, and validating
+the runtime and generated modules against those semantics. In particular,
+the theorem assumes the modeled primitive meanings and overflow handling.
+It does not formalize GHC parsing, optimization or execution.
+
+### Large shifts
+
+The former exact runtime narrowed a Natural count to a signed Int before
+shifting. For example, a right shift of 17 by 2^64 returned 17 on a 64-bit
+host. The runtime now splits large right shifts into representable steps
+and stops at zero. `shiftChunks_correct` proves this algorithm for arbitrary
+naturals. A left shift of zero always returns zero. For nonzero inputs an
+unrepresentable left shift fails explicitly rather than returning a wrapped
+answer. Computation still requires sufficient host memory.

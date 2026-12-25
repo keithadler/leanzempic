@@ -2,6 +2,11 @@
 
 ## 1.0.0 (unreleased)
 
+* Fix silent wrapping of large Nat shift counts in the exact runtime. Oversized
+  nonzero left shifts now report a host capacity error.
+* Prove translation of the closed five-operation Nat fragment and the right
+  shift algorithm. Exercise the printed expressions under GHC.
+
 * Check ownership through constructor fields and closure captures. Prove
   live-root preservation over finite histories of allocation and guarded updates.
 * Discard ownership on invalid field projections without a partial array update.

@@ -36,8 +36,15 @@ natDiv x y = if y == 0 then 0 else quot x y
 natMod (NS a) (NS b) = if isTrue# (eqWord# b 0##) then NS a else NS (remWord# a b)
 natMod x y = if y == 0 then x else rem x y
 natPow = (^)
-natShr x y = shiftR x (fromIntegral y)
-natShl x y = shiftL x (fromIntegral y)
+-- Data.Bits takes an Int count. Never narrow an unbounded Natural first.
+natShr x y
+  | y <= fromIntegral (maxBound :: Int) = shiftR x (fromIntegral y)
+  | x == 0 = 0
+  | otherwise = natShr (shiftR x maxBound) (y - fromIntegral (maxBound :: Int))
+natShl x y
+  | x == 0 = 0
+  | y > fromIntegral (maxBound :: Int) = error "leanzempic: Nat.shiftLeft result exceeds host capacity"
+  | otherwise = shiftL x (fromIntegral y)
 natAnd = (.&.)
 natOr = (.|.)
 natXor = xor

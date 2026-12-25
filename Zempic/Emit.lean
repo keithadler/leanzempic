@@ -594,10 +594,17 @@ def declRetBasic (d : Decl .pure) : String :=
 def declRetM (d : Decl .pure) : EmitM String :=
   hsTyM (d.type.getForallBodyMaxDepth d.params.size)
 
+/-- Shared by the compiler and the primitive translation proofs. -/
+def primitive? (c : Name) := (prims ++ uintPrims).find? (·.1 == c)
+
+def natLiteral (fast : Bool) (n : Nat) : String × String :=
+  if fast && n ≥ 2 ^ 64 then ("(overflow :: ZNat)", "ZNat")
+  else (s!"({n} :: ZNat)", "ZNat")
+
 /-- Decide how constant `c` is called: runtime primitive, constructor, compiled function or
 unsupported. -/
 def resolve (c : Name) (ty : Expr) : EmitM Head := do
-  if let some (_, hs, ptys, ret) := (prims ++ uintPrims).find? (·.1 == c) then
+  if let some (_, hs, ptys, ret) := primitive? c then
     return .prim hs ptys ret
   match (← getEnv).find? c with
   | some (.ctorInfo v) =>
@@ -1163,8 +1170,7 @@ def hoistExtract (x : String) (path : List Nat) (cells : List Name) : String :=
 def hsLetValue (v : LetValue .pure) (letTy : Expr) (letId : FVarId) : EmitM (String × String) :=
   match v with
   | .lit (.nat n) => do
-    if (← get).fast && n ≥ 2 ^ 64 then return ("(overflow :: ZNat)", "ZNat")
-    return (s!"({n} :: ZNat)", "ZNat")
+    return natLiteral (← get).fast n
   | .lit (.str s) => return (s!"(strLit {hsStr s})", "Any")
   | .lit (.uint8 n) => return (s!"({n} :: Word8)", "Word8")
   | .lit (.uint16 n) => return (s!"({n} :: Word16)", "Word16")

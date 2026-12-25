@@ -75,6 +75,9 @@ jobs:
       - name: Check byte-array translation against a separate model
         run: python3 tests/translation.py
 
+      - name: Check arithmetic translation and oversized shifts
+        run: python3 tests/nat_translation.py
+
       - name: Verify upstream adapters
         run: python3 bench/realworld/adapt.py --check
 

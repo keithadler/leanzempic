@@ -4,6 +4,7 @@ open Lean in
 run_cmd do
   let targets := [``Zempic.mangle_injective, ``Zempic.Proofs.sliceModel_eq,
     ``Zempic.Checked.Expr.correct, ``Zempic.Checked.Expr.with_fallback,
+    ``Zempic.Checked.Expr.translation, ``Zempic.Checked.shiftChunks_correct,
     ``Zempic.Own.update_preserves_live, ``Zempic.Own.all_incoming,
     ``Zempic.Own.transfer_sound, ``Zempic.Own.join_preserves_live,
     ``Zempic.Own.closure_spec, ``Zempic.Own.shared_projection,

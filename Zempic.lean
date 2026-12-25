@@ -5,6 +5,7 @@ import Zempic.Own
 import Zempic.OwnershipProofs
 import Zempic.FlowProofs
 import Zempic.Emit
+import Zempic.Translation
 import Zempic.Fuse
 import Zempic.AutoFuse
 import Zempic.Command

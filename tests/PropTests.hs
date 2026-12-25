@@ -989,6 +989,14 @@ main = do
       rounds = case args of (_ : r : _) -> read r; _ -> 6 :: Int
   gen <- Gen <$> newIORef (seed * 0x9E3779B97F4A7C15 + 1)
   check <- newIORef []
+  -- Counts that would wrap to a small Int must never produce a small result.
+  let huge = 2 ^ (64 :: Int) :: Natural
+  expect check "shift.large.right" (E.natShr 17 huge) 0
+  expect check "shift.large.zero" (E.natShl 0 (huge + 1)) 0
+  tooLarge <- try (evaluate (E.natShl 1 huge)) :: IO (Either SomeException Natural)
+  case tooLarge of
+    Left _ -> return ()
+    Right n -> fail ("oversized left shift silently returned " ++ show n)
   strDecimals check
   forM_ [0 .. 6] (arrBulk check)
   forM_ [0 .. 6] (arrSharedPush check)
