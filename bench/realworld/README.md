@@ -92,3 +92,32 @@ The HashMap gap deserves a repeat on a quiet machine before profiling.
 |---|---:|---:|
 | Std.TreeMap | 126.18 | 184.47 |
 | Std.HashMap | 21.68 | 92.18 |
+
+## Short-process comparison
+
+Lean 4.36.0 and GHC 9.14.1 on macOS arm64. Each sample launches a new
+process. One warm-up per implementation precedes 21 pairs with alternating
+order. Medians include process startup and exclude compilation. The default
+large-nursery settings remain available for long-running services. These
+numbers use list fusion and the opt-in single-threaded short profile
+(`-A8m -O16m -V0 -xr4G`). The last flag reduces GHC's initial virtual
+address reservation. Do not use this profile for large heaps or workloads
+requiring timer-driven scheduling.
+
+| Workload | Input | Native Lean (ms) | Leanzempic (ms) | Ratio |
+|---|---:|---:|---:|---:|
+| Std.HashMap | 250,000 | 6.180 | 7.140 | 1.155 |
+| HashMap inserts from the chart | 3,000,000 | 67.795 | 76.684 | 1.131 |
+| Shared array with insertion sort | 3,000 | 7.283 | 8.031 | 1.103 |
+| Std.TreeMap control | 250,000 | 40.377 | 21.718 | 0.538 |
+
+The [map samples](maps-short.json) and [collection samples](collections-short.json)
+include source digests, load and answers. Every result was checked against
+a Python reference. The shared-array program is the existing `array_misc`
+workload including the other array operations in its checksum. These results
+do not imply a bound on every shared array or every host.
+
+```sh
+ZEMPIC_RTS=short python3 -B bench/realworld/compare.py --stdlib --rounds 21
+ZEMPIC_RTS=short python3 -B bench/realworld/compare.py --collections --rounds 21
+```

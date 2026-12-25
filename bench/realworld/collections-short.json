@@ -1,0 +1,207 @@
+{
+  "lean": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "ghc": "9.14.1",
+  "platform": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "rts": "-A8m -O16m -V0 -xr4G",
+  "source_sha256": "8cda5e5cf8f3c5d3a90f5baa04286218e7e5bef31aad76b1100123a838df620a",
+  "results": {
+    "hashmap": {
+      "size": 3000000,
+      "answer": 4500001500425,
+      "samples_ms": [
+        {
+          "native": 67.669792,
+          "generated": 78.102208
+        },
+        {
+          "generated": 77.304667,
+          "native": 68.612583
+        },
+        {
+          "native": 67.95275,
+          "generated": 78.273083
+        },
+        {
+          "generated": 78.924083,
+          "native": 67.280041
+        },
+        {
+          "native": 67.475083,
+          "generated": 77.199333
+        },
+        {
+          "generated": 76.506708,
+          "native": 67.683625
+        },
+        {
+          "native": 68.239,
+          "generated": 76.442792
+        },
+        {
+          "generated": 76.510292,
+          "native": 67.926875
+        },
+        {
+          "native": 67.764042,
+          "generated": 76.979084
+        },
+        {
+          "generated": 76.683667,
+          "native": 68.052417
+        },
+        {
+          "native": 66.496083,
+          "generated": 73.909125
+        },
+        {
+          "generated": 75.68925,
+          "native": 72.869375
+        },
+        {
+          "native": 70.347667,
+          "generated": 78.523209
+        },
+        {
+          "generated": 77.807625,
+          "native": 67.861375
+        },
+        {
+          "native": 67.794625,
+          "generated": 81.627042
+        },
+        {
+          "generated": 86.471583,
+          "native": 68.14175
+        },
+        {
+          "native": 68.317917,
+          "generated": 74.438042
+        },
+        {
+          "generated": 73.864625,
+          "native": 66.999
+        },
+        {
+          "native": 67.071625,
+          "generated": 73.730375
+        },
+        {
+          "generated": 73.207917,
+          "native": 66.441583
+        },
+        {
+          "native": 66.963583,
+          "generated": 73.200125
+        }
+      ],
+      "load": [
+        3.06689453125,
+        4.66064453125,
+        4.87255859375
+      ],
+      "median_ms": {
+        "native": 67.794625,
+        "generated": 76.683667
+      }
+    },
+    "array_misc": {
+      "size": 3000,
+      "answer": 4549571,
+      "samples_ms": [
+        {
+          "generated": 8.192292,
+          "native": 7.409083
+        },
+        {
+          "native": 7.331542,
+          "generated": 7.936584
+        },
+        {
+          "generated": 7.898334,
+          "native": 7.339875
+        },
+        {
+          "native": 7.314542,
+          "generated": 8.170959
+        },
+        {
+          "generated": 7.723959,
+          "native": 7.400834
+        },
+        {
+          "native": 7.152125,
+          "generated": 8.264083
+        },
+        {
+          "generated": 7.690708,
+          "native": 7.436459
+        },
+        {
+          "native": 7.148417,
+          "generated": 8.567875
+        },
+        {
+          "generated": 7.976916,
+          "native": 7.332875
+        },
+        {
+          "native": 7.199458,
+          "generated": 8.414666
+        },
+        {
+          "generated": 7.886375,
+          "native": 7.126083
+        },
+        {
+          "native": 7.312708,
+          "generated": 8.082291
+        },
+        {
+          "generated": 8.205958,
+          "native": 7.215125
+        },
+        {
+          "native": 7.185625,
+          "generated": 8.154625
+        },
+        {
+          "generated": 7.97075,
+          "native": 7.172125
+        },
+        {
+          "native": 7.376042,
+          "generated": 8.031083
+        },
+        {
+          "generated": 8.026542,
+          "native": 7.450291
+        },
+        {
+          "native": 7.089209,
+          "generated": 7.948958
+        },
+        {
+          "generated": 8.055125,
+          "native": 7.241209
+        },
+        {
+          "native": 7.031166,
+          "generated": 8.038459
+        },
+        {
+          "generated": 7.9635,
+          "native": 7.28275
+        }
+      ],
+      "load": [
+        3.0615234375,
+        4.6328125,
+        4.861328125
+      ],
+      "median_ms": {
+        "native": 7.28275,
+        "generated": 8.031083
+      }
+    }
+  }
+}

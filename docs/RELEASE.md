@@ -24,7 +24,7 @@ the artifacts for that SHA. Timing fluctuations alone do not fail CI.
 |---|---|
 | Platform CI | Linux and macOS pass the library, runtime, command diagnostics, starter and existing regression suite. |
 | Runtime and fixtures | Regenerating runtime files and upstream adapters produces identical content. |
-| Language coverage | All 224 current garden programs pass at GHC -O2 with fusion. Check the results JSON for missing cases when the inventory changes. |
+| Language coverage | All 225 current garden programs pass at GHC -O2 with fusion. Check the results JSON for missing cases when the inventory changes. |
 | Differential testing | Eight jobs cover seeds 1–128 with 16 generated functions apiece, each on five inputs. All 10,240 outputs must agree with Lean and all processes must succeed. |
 | External code | Seven upstream fixtures match. Both Std map implementations agree with the independent dictionary model. Inspect the five-round samples from both hosts. |
 | Translation | The Lean kernel accepts the slice theorem. Compiled Lean and generated code match the independent byte model on every case. |

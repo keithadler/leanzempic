@@ -2161,6 +2161,21 @@ def hsDecl (d : Decl .pure) : EmitM String := do
   let bps := bangWords ptys ps
   let args := " ".intercalate bps.toList
   let fallback := s!"big_{n} :: {sig}\nbig_{n} {args} =\n  let \{ {n} = big_{n} } in\n  {text}\n"
+  -- Expose the first bucket test to the caller. GHC can share the head
+  -- comparison between contains and replace. Recursive calls inside the
+  -- wrapper refer to the original worker, so expansion stops after one step.
+  -- No assumptions about the hash function, equality or key type are needed.
+  if (← get).fast && !ps.isEmpty then
+    let bucket := [`Std.DHashMap.Internal.AssocList.contains,
+      `Std.DHashMap.Internal.AssocList.replace, `Std.DHashMap.Internal.AssocList.getD]
+    if bucket.any (fun c => c.isPrefixOf d.name) then
+      let (cost, calls) := sizeCalls body (0, #[])
+      if cost ≤ 48 && calls.contains d.name then
+        return s!"\{-# INLINE {n} #-}\n{n} :: {sig}\n{n} {args} =\n  let \{ {n} = big_{n} } in\n  {text}\n\n{fallback}"
+    if (`Std.DHashMap.Internal.Raw₀.insert).isPrefixOf d.name then
+      let (cost, calls) := sizeCalls body (0, #[])
+      if cost ≤ 96 && !calls.contains d.name then
+        return s!"\{-# INLINE {n} #-}\n{n} :: {sig}\n{n} {args} =\n{pad 1}{text}\n"
   unless (← get).fast do
     if let some rev ← linearReverse? d body then
       return s!"{n} :: {sig}\n{n} = {rev}\n"

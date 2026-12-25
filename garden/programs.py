@@ -52,6 +52,19 @@ def entry (n : Nat) : Nat :=
   let m : Std.HashMap Nat Nat := (List.range (n + 1)).foldl (fun m i => m.insert (i % 17) (m.getD (i % 17) 0 + i)) {}
   m.fold (fun acc k v => acc + k * 3 + v) 0 + m.size
 ''')
+add("hashmap_collisions", '''
+import Std.Data.HashMap
+local instance : Hashable Nat := ⟨fun _ => 0⟩
+def entry (n : Nat) : Nat := Id.run do
+  let mut m : Std.HashMap Nat Nat := {}
+  for i in [0:n+8] do m := m.insert i (3*i+1)
+  let old := m
+  for i in [0:n+11] do m := m.insert (i % (n+8)) (i+7)
+  let mut r := 0
+  for i in [0:n+10] do
+    r := r + (i+1) * (m.getD i 31) + (i+2) * (old.getD i 53)
+  return r + m.size
+''')
 add("option_chain", '''
 def f (x : Nat) : Option Nat := if x % 3 == 0 then none else some (x * 2)
 def entry (n : Nat) : Nat :=

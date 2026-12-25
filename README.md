@@ -7,7 +7,7 @@ list fusion, unboxing) decides how your Lean program runs, instead of Lean's C b
 * License: Apache-2.0, public
 * Status: pre-release (`v0.1.0-rc3` is the latest tag), single maintainer
 * Tested on: macOS arm64 (Apple M3, and macOS 15 in CI) and Linux x86_64 (Ubuntu, in CI); Lean 4.36.0
-  and GHC 9.14.1. CI runs the 52-program garden subset on both platforms.
+  and GHC 9.14.1. CI runs the 53-program garden subset on both platforms.
 
 [Start a Lake project](#try-it-in-a-new-lake-project) · [Compare seven upstream Lean programs](bench/realworld/README.md)
 
@@ -97,6 +97,11 @@ union-find. Use an idle machine to compare performance.
 The [standard-library comparison](bench/realworld/README.md#standard-library-maps)
 also compiles the installed `Std.TreeMap` and `Std.HashMap` implementations.
 A Python dictionary supplies expected results for both backends.
+
+[Short-job results](bench/realworld/README.md#short-process-comparison) on macOS arm64
+showed Leanzempic within 16% of native Lean on both HashMap workloads and
+shared-array insertion sort. The 21-pair medians include process startup
+and use `ZEMPIC_RTS=short`. The chart above uses the larger nursery profile.
 
 ## Contents
 
@@ -253,7 +258,7 @@ PATH=/opt/homebrew/bin:/usr/bin:/bin:$HOME/.elan/bin sh tests/run.sh
 It builds every example, compiles the generated Haskell, and checks each result against native
 Lean, then runs the garden, the AES check and the fuzzer. Each check prints `ok` (the plugin check only
 if Cabal is installed); any failure aborts with `FAIL`. The whole garden takes about 15 CPU-minutes;
-`GARDEN_SET=ci GARDEN_OPT=-O1 GARDEN_FUSE=1 sh tests/run.sh` runs the 52-program subset CI uses.
+`GARDEN_SET=ci GARDEN_OPT=-O1 GARDEN_FUSE=1 sh tests/run.sh` runs the 53-program subset CI uses.
 
 ### Example: reserving stock at checkout
 
@@ -556,7 +561,7 @@ on.** Set the option before the definitions (the pass runs when Lean compiles th
 prints them). Measured on the garden with identical answers: a list pipeline over a `UInt8` hash 5x
 faster (0.15 s to 0.03 s), a tuple-state fold 3x (0.26 s to 0.08 s), `Int` list work 2x, `Option` and
 sum-type folds 2x to 3x. It is not free everywhere: a list merge sort got slower (0.09 s to 0.12 s).
-All 224 garden programs give the same answers with it on (`GARDEN_FUSE=1 python3 garden/run.py`).
+Check all 225 garden programs with fusion on (`GARDEN_FUSE=1 python3 garden/run.py`).
 `#zempic` prints a warning when the code contains Lean's own list loops and the pass is off, so the
 speedup is not missed.
 
@@ -854,9 +859,9 @@ An honest checklist, because "production" depends on what you need.
 
 | | |
 |---|---|
-| Continuous integration | GitHub Actions runs the suite on Ubuntu and macOS 15 for every push, including the Cabal package build and a 52-program garden subset at `-O1` with fusion on |
+| Continuous integration | GitHub Actions runs the suite on Ubuntu and macOS 15 for every push, including the Cabal package build and a 53-program garden subset at `-O1` with fusion on |
 | Fails fast | an unsupported Lean version or a mistyped mode is a clear error; an unsupported Lean constant is an error that lists it, never silently dropped code |
-| Tested against Lean itself | the examples, 224 garden programs (one per language feature) and a proved AES-256 (also checked against OpenSSL) compare generated code with native Lean, value by value |
+| Tested against Lean itself | the examples, 225 garden programs (one per language feature) and a proved AES-256 (also checked against OpenSSL) compare generated code with native Lean, value by value |
 | Runtime tested against models | random operation sequences on arrays, strings, integers and the `Word`/`Natural` fast path, with deliberately broken runtimes caught |
 | Differential fuzzing | random Lean programs run by Lean and through leanzempic must agree (`tools/fuzz.py`) |
 | Machine-checked facts | Tenet verifies 265 of 265 declarations, including name-mangling injectivity |
@@ -903,7 +908,7 @@ compile generated Haskell and compare it, value by value, with native Lean at se
 | `proptests` | random operation sequences on arrays, strings, fixed-width integers and the `Word`/`Natural` fast path, each step compared with a pure model |
 | `fuzz` | a short differential-fuzzing run: random Lean programs must give the same answers under Lean and leanzempic |
 | `aes` | AES-256 from the proved [lean-aes](https://github.com/keithadler/lean-aes) (`bench/aes`): Lean's C, the Haskell and OpenSSL (`tools/aes_oracle.py`) give the same ciphertext |
-| `garden` | the [garden](#the-garden): 224 programs locally, 52 in CI |
+| `garden` | the [garden](#the-garden): 225 programs locally, 53 in CI |
 
 ### The garden
 
@@ -915,7 +920,7 @@ compiles it through leanzempic and GHC, and compares the outputs for several inp
 than `OK` names the stage that failed: `NATIVE` (the program itself does not run), `EMIT` (leanzempic
 cannot compile it, with the missing primitive), `GHC` (the generated Haskell does not typecheck),
 `RUNERR` (the Haskell crashed) or `DIFF` (different answers). `tests/run.sh` runs the whole garden
-(about 15 CPU-minutes); CI runs a 52-program subset that touches every area, at `-O1` (`GARDEN_SET=ci
+(about 15 CPU-minutes); CI runs a 53-program subset that touches every area, at `-O1` (`GARDEN_SET=ci
 GARDEN_OPT=-O1 GARDEN_FUSE=1`, the recommended configuration; `-O0` would hide the crash class the garden once found).
 
 The garden is how the features above were found: the first run compiled 27 of 48 programs, and every
@@ -1193,7 +1198,7 @@ benchmarks on your own code and pull requests help just as much.
 ### Short-lived command-line programs
 
 For short single-threaded jobs, try `ZEMPIC_RTS=short tools/zghc ...`.
-It sets `-A8m -O32m -V0` to reduce startup costs and disable timer ticks.
+It sets `-A8m -O16m -V0 -xr4G` to reduce startup costs, limit the initial virtual address reservation and disable timer ticks. Avoid this profile for large heaps.
 Use the usual settings for concurrent programs that need timer-driven scheduling.
 Large allocation-heavy jobs can benefit from the default larger nursery.
 See the [arithmetic and ownership proof scope](SOUNDNESS.md#checked-arithmetic-and-the-ownership-guard).

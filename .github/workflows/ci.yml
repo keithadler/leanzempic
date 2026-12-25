@@ -88,7 +88,8 @@ jobs:
         if: inputs.measure_upstream
         run: |
           python3 bench/realworld/compare.py --rounds 5
-          python3 bench/realworld/compare.py --stdlib --rounds 5
+          ZEMPIC_RTS=short python3 bench/realworld/compare.py --stdlib --rounds 5
+          ZEMPIC_RTS=short python3 bench/realworld/compare.py --collections --rounds 5
 
       - name: Save upstream measurements
         if: inputs.measure_upstream
@@ -98,6 +99,7 @@ jobs:
           path: |
             build/realworld/measurements.json
             build/realworld/maps.json
+            build/realworld/collections.json
           if-no-files-found: error
 
       - name: Build the runtime package

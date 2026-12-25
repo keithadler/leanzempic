@@ -9,6 +9,7 @@ import platform
 from statistics import median
 import subprocess
 import tempfile
+import sys
 import time
 
 from verify import NAMES, fixture
@@ -20,6 +21,26 @@ ENGINES = ("native", "generated")
 
 
 MAPS = ("Std.TreeMap", "Std.HashMap")
+COLLECTIONS = ("hashmap", "array_misc")
+
+
+def collections_source():
+    sys.path.insert(0, str(ROOT / "garden"))
+    from programs import P
+    parts = []
+    for i, name in enumerate(COLLECTIONS):
+        body = "\n".join(line for line in P[name].splitlines() if not line.startswith("import "))
+        parts.append(f"namespace Test{i}\n{body}\nend Test{i}\n")
+    return "".join(parts) + "def benchEntry (i n : Nat) := if i == 0 then Test0.entry n else Test1.entry n\n"
+
+
+def collections_answer(name, n):
+    if name == "hashmap":
+        return n * (n + 1) // 2 + sum(3 * k + 1 for k in range(min(17, n + 1)))
+    xs = [(7 * i) % 11 for i in range(n + 5)]
+    return (xs[-1] + len(xs) - 1 + next(i for i, x in enumerate(xs) if x > 3)
+            + sum(i + x for i, x in enumerate(xs)) + min(xs) + sum(xs) + len(xs))
+
 
 
 def map_answer(n):
@@ -40,7 +61,11 @@ def source(names):
 def build(d, names):
     # One bundle per backend. Both see exactly the same pure definitions.
     imports = "import Std.Data.TreeMap\nimport Std.Data.HashMap\n" if names == MAPS else ""
-    body = (HERE/"Maps.lean").read_text() if names == MAPS else source(names)
+    if names == COLLECTIONS:
+        imports = "import Std.Data.HashMap\n"
+        body = collections_source()
+    else:
+        body = (HERE/"Maps.lean").read_text() if names == MAPS else source(names)
     (d / "Native.lean").write_text(imports + body + """
 def main (args : List String) : IO Unit := do
   IO.println (benchEntry args[0]!.toNat! args[1]!.toNat!)
@@ -91,16 +116,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--smoke", action="store_true", help="only check upstream fixture sizes")
-    parser.add_argument("--stdlib", action="store_true", help="exercise the toolchain's Std maps")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--collections", action="store_true", help="run the chart HashMap and shared insertion sort rows")
+    group.add_argument("--stdlib", action="store_true", help="exercise the toolchain's Std maps")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    names = MAPS if args.stdlib else NAMES
+    names = MAPS if args.stdlib else COLLECTIONS if args.collections else NAMES
     if args.output is None:
-        args.output = BUILD / ("maps.json" if args.stdlib else "measurements.json")
+        args.output = BUILD / ("maps.json" if args.stdlib else "collections.json" if args.collections else "measurements.json")
     if args.rounds < 1:
         parser.error("rounds must be positive")
     BUILD.mkdir(parents=True, exist_ok=True)
     sizes = json.loads((HERE/"sizes.json").read_text())
+    sizes.update(hashmap=3000000, array_misc=3000)
     subprocess.run(["lake", "build", "Zempic"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         d = Path(tmp).relative_to(ROOT)
@@ -108,8 +136,15 @@ def main():
                 "ghc": subprocess.check_output(["ghc", "--numeric-version"], text=True).strip(),
                 "platform": platform.platform(), "rts": os.getenv("ZEMPIC_RTS") or "-A256m -O1g",
                 "source_sha256": build(d, names), "results": {}}
+        if data["rts"] == "short":
+            data["rts"] = "-A8m -O16m -V0 -xr4G"
         for i, name in enumerate(names):
-            cases = [(n, map_answer(n)) for n in (0, 1, 4092, 4093, 4094, 16375)] if args.stdlib else [fixture(name)]
+            if args.collections:
+                cases = [(n, collections_answer(name, n)) for n in (0, 1, 16, 17, 18, 127)]
+            elif args.stdlib:
+                cases = [(n, map_answer(n)) for n in (0, 1, 4092, 4093, 4094, 16375)]
+            else:
+                cases = [fixture(name)]
             for arg, expected in cases:
                 pair(d, i, arg, ENGINES, expected, names)
                 print(f"{name}: both backends matched fixture at {arg}", flush=True)
@@ -117,7 +152,10 @@ def main():
             return
         for i, name in enumerate(names):
             size = 250000 if args.stdlib else sizes[name]
-            expected, _ = pair(d, i, size, ENGINES, map_answer(size) if args.stdlib else None, names)
+            expected = map_answer(size) if args.stdlib else None
+            if args.collections:
+                expected = collections_answer(name, size)
+            expected, _ = pair(d, i, size, ENGINES, expected, names)
             row = {"size": size, "answer": expected, "samples_ms": [], "load": os.getloadavg()}
             for j in range(args.rounds):
                 order = ENGINES if (i+j) % 2 == 0 else ENGINES[::-1]

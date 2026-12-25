@@ -45,7 +45,7 @@ jobs:
             python3 - "${SUITE#garden}" <<'PYTHON' | tee coverage.log
           import subprocess, sys
           from garden.programs import P
-          if len(P) < 224:
+          if len(P) < 225:
               sys.exit("Garden inventory shrank")
           selected = sorted(P)[int(sys.argv[1])::8]
           subprocess.run([sys.executable, "garden/run.py", *selected], check=True)
