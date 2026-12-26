@@ -622,6 +622,10 @@ def resolve (c : Name) (ty : Expr) : EmitM Head := do
       | .extern _ => unsupported s!"extern {c}"; return .bad
     | none => unsupported s!"constant {c}"; return .bad
 
+/-- Apply a boxed function to one atom using the runtime ABI. -/
+def zapArg (acc : String) (a : String × String) : String :=
+  s!"(zap {acc} {coerce a.1 a.2 "Any"})"
+
 /-- Apply `head` (parameter types `ptys`, result `ret`) to typed atoms; returns the expression and
 its type. -/
 def apply (head : String) (ptys : List String) (ret : String) (args : Array (String × String))
@@ -637,7 +641,7 @@ def apply (head : String) (ptys : List String) (ret : String) (args : Array (Str
     let sat := call (((args.extract 0 arity).toList.zipIdx.map fun (a, i) => cast i a))
     let sat := if ctor || ret != "Any" then s!"(zo ({sat}))" else s!"({sat})"
     let rest := args.extract arity args.size
-    (rest.foldl (fun acc a => s!"(zap {acc} {coerce a.1 a.2 "Any"})") sat, "Any")
+    (rest.foldl zapArg sat, "Any")
 
 /-- The constructor and field types of a single-constructor structure, or `none`. -/
 def single (t : Name) (targs : Array String := #[]) : EmitM (Option (Name × List String)) := do
@@ -651,6 +655,10 @@ def single (t : Name) (targs : Array String := #[]) : EmitM (Option (Name × Lis
 
 /-- Indentation of `n` levels. -/
 def pad (n : Nat) : String := "".pushn ' ' (2 * n)
+
+/-- Bind the local closure using the same boxing convention as zapArg. -/
+def closureLet (f lam body rest : String) (ind : Nat) : String :=
+  s!"let \{ {f} = zo (\\{lam} ->\n{pad (ind + 2)}{body}) } in\n{pad ind}{rest}"
 
 /-! ## Haskell printer -/
 
@@ -1181,7 +1189,7 @@ def hsLetValue (v : LetValue .pure) (letTy : Expr) (letId : FVarId) : EmitM (Str
   | .fvar f args => do
     let f ← useAs f "Any"
     let args ← args.mapM atomT
-    return (args.foldl (fun acc a => s!"(zap {acc} {coerce a.1 a.2 "Any"})") f, "Any")
+    return (args.foldl zapArg f, "Any")
   | .proj `Prod i x => do
     let xt ← tyOf x
     let (t0, t1) := pairTys xt
@@ -1662,7 +1670,7 @@ partial def hsCode (c : Code .pure) (ind : Nat) (ret : String) : EmitM String :=
     let body ← hsCode d.value (ind + 2) "Any"
     let lam := " ".intercalate ps.toList
     let rest ← hsCode k ind ret
-    return s!"let \{ {f} = zo (\\{lam} ->\n{pad (ind + 2)}{body}) } in\n{pad ind}{rest}"
+    return closureLet f lam body rest ind
   | .jp d k =>
     let tys ← d.params.toList.mapM (hsTyM ·.type)
     let ps ← d.params.mapM fun p => bindP p

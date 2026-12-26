@@ -2,6 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
+* Prove that translating a higher-order core from lexical distances to
+  numbered slots preserves results, including escaping closures and
+  divergence. Test mutual recursion and curried calls through GHC.
+* Share closure and application printing with the normal emitter. Audit
+  argument order and boxing for arbitrary argument lists.
+
 * Check that the compiler finds witnessed lexical uses through nested
   functions, local jumps and branches. Prove that the update guard rejects
   captured or still-live variables under the documented assumptions.

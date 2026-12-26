@@ -564,3 +564,43 @@ using the runtime and checks all elements of both versions after every
 step. CI covers 42 inputs, including zero iterations and 512 edits.
 The runtime's physical representation, allocation, copying thresholds,
 unsafe casts, and GHC evaluation still rely on testing and review.
+
+## Higher-order core
+
+[HigherOrder.lean](Zempic/HigherOrder.lean) defines a small strict language
+of naturals, case analysis, unary functions, application and global calls.
+Global bodies can refer to each other without a termination condition. A
+closure can capture functions and other closures, escape its defining
+scope and be called later. Source variables count backwards from the
+newest binding. Target variables name slots from the oldest binding.
+
+* `simulation` covers every source expression, environment, global table
+  and evaluation depth. The environments have opposite orders. A call
+  restores the defining environment before binding its argument.
+* `returns_iff` proves equality of observable natural results in both
+  directions. `divergence_iff` treats divergence as exhausting every finite
+  depth bound. An invalid application has its own result. `unguarded`
+  checks one unconditional recursive cycle at every depth.
+* `no_stuck` rules out invalid application, unbound slots and inspecting
+  functions as numbers for typed closed terms with well-typed globals.
+  It assumes the typing derivations. The normal export command does not
+  produce those derivations.
+
+[HigherOrderPrint.lean](Zempic/HigherOrderPrint.lean) checks the surface
+syntax of the core printer. It shares the production `closureLet` and
+`zapArg` helpers. `zap_spine` checks the normal printer's entire fold over
+typed arguments, including their order and boxing. It assumes the supplied
+type tags are correct.
+
+[The regression](tests/higher_order.py) compares nine probes on 129 inputs
+with a Python oracle. It executes the two interpreters, compiles the printed
+core with GHC, and runs independently written Lean functions through native
+Lean and ordinary automatic and exact exports. The generated workers must
+contain nested `zap` calls.
+
+The theorem is about the core translation. It does not establish a mapping
+from arbitrary Lean LCNF to this core or prove that the Haskell text parses
+and executes as modeled. GHC evaluation, the representation assumptions in
+`zo`, `zu` and `zap`, and mutable runtime storage still rely on review and
+testing. In particular, a typed call in the model does not prove the safety
+of an arbitrary use of Haskell's `unsafeCoerce`.

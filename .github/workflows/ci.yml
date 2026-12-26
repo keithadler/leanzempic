@@ -81,6 +81,9 @@ jobs:
       - name: Compare recursive array captures and runtime undo records
         run: python3 tests/captured.py
 
+      - name: Check recursive globals, escaping closures and boxed application
+        run: python3 tests/higher_order.py
+
       - name: Verify upstream adapters
         run: python3 bench/realworld/adapt.py --check
 

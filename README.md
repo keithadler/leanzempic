@@ -1021,6 +1021,11 @@ compiler's free-variable traversal and the corresponding update guards.
 The regression suite runs both loop models through GHC and checks the runtime
 buffers after each edit.
 
+[Higher-order core](SOUNDNESS.md#higher-order-core) covers mutual recursion,
+nested closures, returned functions and divergence in a separate language
+with strict application. The compiler and the core share the printers for
+boxed calls and local closures. CI also checks ordinary exports through GHC.
+
 **Open proof obligations** include the complete ownership analysis, equivalence
 of the Haskell runtime to the Lean models, and semantics preservation through
 the emitter. [Release qualification](docs/RELEASE.md) tests those boundaries

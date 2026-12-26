@@ -12,7 +12,11 @@ run_cmd do
     ``Zempic.Own.History.separated, ``Zempic.Own.History.frame,
     ``Zempic.Own.Uses.live, ``Zempic.Own.capture_blocks_update,
     ``Zempic.Own.later_blocks_update, ``Zempic.Execution.reverse_path,
-    ``Zempic.Execution.captured_loop]
+    ``Zempic.Execution.captured_loop,
+    ``Zempic.HigherOrder.simulation, ``Zempic.HigherOrder.no_stuck,
+    ``Zempic.HigherOrder.divergence_iff, ``Zempic.HigherOrder.returns_iff,
+    ``Zempic.HigherOrder.unguarded, ``Zempic.HigherOrder.printed,
+    ``Zempic.HigherOrder.zap_spine]
   for target in targets do
     for ax in ← collectAxioms target do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
