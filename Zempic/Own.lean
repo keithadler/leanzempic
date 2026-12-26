@@ -93,22 +93,35 @@ def valFv : LetValue .pure → FVS
 
 mutual
 /-- Free variables of `c`; a jump counts as using whatever its join point's body uses. -/
-partial def fvCode (jf : Std.HashMap FVarId FVS) (c : Code .pure) : FVS :=
+def fvCode (jf : Std.HashMap FVarId FVS) (c : Code .pure) : FVS :=
   match c with
   | .let d k => (fvCode jf k).erase d.fvarId |>.union (valFv d.value)
   | .fun d k => (fvFun jf d).union (fvCode jf k)
   | .jp d k => fvCode (jf.insert d.fvarId (fvFun jf d)) k
   | .jmp j args => args.foldl (fun s a => argFv a s) (jf.getD j {})
   | .cases cs =>
-    cs.alts.foldl (fun s a => match a with
+    cs.alts.attach.foldl (fun s ⟨a, _ha⟩ => match a with
       | .alt _ ps k => (ps.foldl (fun t p => t.erase p.fvarId) (fvCode jf k)).union s
       | .default k => (fvCode jf k).union s) (({} : FVS).insert cs.discr)
   | .return x => ({} : FVS).insert x
   | _ => {}
 
+termination_by sizeOf c
+decreasing_by
+  all_goals try cases cs
+  all_goals try have := Array.sizeOf_lt_of_mem _ha
+  all_goals simp_all only [Cases.alts, Code.let.sizeOf_spec, Code.fun.sizeOf_spec, Code.jp.sizeOf_spec,
+    Code.cases.sizeOf_spec, Cases.mk.sizeOf_spec, Alt.alt.sizeOf_spec, Alt.default.sizeOf_spec]
+  all_goals omega
+
 /-- Free variables of a local function or join point body, without its own parameters. -/
-partial def fvFun (jf : Std.HashMap FVarId FVS) (d : FunDecl .pure) : FVS :=
+def fvFun (jf : Std.HashMap FVarId FVS) (d : FunDecl .pure) : FVS :=
   d.params.foldl (fun t p => t.erase p.fvarId) (fvCode jf d.value)
+termination_by sizeOf d
+decreasing_by
+  cases d
+  simp only [FunDecl.value, FunDecl.mk.sizeOf_spec]
+  omega
 end
 
 /-- The free variables of every join point body in `c` (inner join points resolved first). -/

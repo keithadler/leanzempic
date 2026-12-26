@@ -9,7 +9,10 @@ run_cmd do
     ``Zempic.Own.transfer_sound, ``Zempic.Own.join_preserves_live,
     ``Zempic.Own.closure_spec, ``Zempic.Own.shared_projection,
     ``Zempic.Own.roundtrip_origin, ``Zempic.Own.invalid_projection,
-    ``Zempic.Own.History.separated, ``Zempic.Own.History.frame]
+    ``Zempic.Own.History.separated, ``Zempic.Own.History.frame,
+    ``Zempic.Own.Uses.live, ``Zempic.Own.capture_blocks_update,
+    ``Zempic.Own.later_blocks_update, ``Zempic.Execution.reverse_path,
+    ``Zempic.Execution.captured_loop]
   for target in targets do
     for ax in ← collectAxioms target do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

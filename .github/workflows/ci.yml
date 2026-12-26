@@ -78,6 +78,9 @@ jobs:
       - name: Check arithmetic translation and oversized shifts
         run: python3 tests/nat_translation.py
 
+      - name: Compare recursive array captures and runtime undo records
+        run: python3 tests/captured.py
+
       - name: Verify upstream adapters
         run: python3 bench/realworld/adapt.py --check
 

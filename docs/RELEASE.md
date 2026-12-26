@@ -28,6 +28,7 @@ the artifacts for that SHA. Timing fluctuations alone do not fail CI.
 | Differential testing | Eight jobs cover seeds 1–128 with 16 generated functions apiece, each on five inputs. All 10,240 outputs must agree with Lean and all processes must succeed. |
 | External code | Seven upstream fixtures match. Both Std map implementations agree with the independent dictionary model. Inspect the five-round samples from both hosts. |
 | Translation | The kernel accepts the slice, arithmetic translation and shift theorems. GHC evaluates nine printed expressions. Native Lean and both generated paths match the byte and 256-case Nat oracles. |
+| Captured arrays | Lean verifies capture guards and undo paths. Both loop implementations match Python in Lean, auto and exact mode. Boxed and Word runtime buffers preserve every tested snapshot. |
 
 ## Downstream review
 
@@ -88,6 +89,7 @@ python3 tests/command.py
 python3 tests/consumer.py
 python3 tests/translation.py
 python3 tests/nat_translation.py
+python3 tests/captured.py
 python3 bench/realworld/compare.py --rounds 5
 python3 bench/realworld/compare.py --stdlib --rounds 5
 GARDEN_OPT=-O2 GARDEN_FUSE=1 GARDEN_SET=all sh tests/run.sh

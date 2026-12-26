@@ -4,6 +4,8 @@ import Zempic.Names
 import Zempic.Own
 import Zempic.OwnershipProofs
 import Zempic.FlowProofs
+import Zempic.Captures
+import Zempic.Execution
 import Zempic.Emit
 import Zempic.Translation
 import Zempic.Fuse

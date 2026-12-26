@@ -1015,6 +1015,12 @@ printed calls and modeled results for closed Nat expressions using addition,
 subtraction, multiplication, division and remainder. CI compiles samples of
 the printed expressions and tests the full export path separately.
 
+[Recursive loops with array captures](SOUNDNESS.md#recursive-loops-with-array-captures)
+have a checked simulation for a single captured version. Lean also checks the
+compiler's free-variable traversal and the corresponding update guards.
+The regression suite runs both loop models through GHC and checks the runtime
+buffers after each edit.
+
 **Open proof obligations** include the complete ownership analysis, equivalence
 of the Haskell runtime to the Lean models, and semantics preservation through
 the emitter. [Release qualification](docs/RELEASE.md) tests those boundaries

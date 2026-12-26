@@ -526,3 +526,41 @@ and stops at zero. `shiftChunks_correct` proves this algorithm for arbitrary
 naturals. A left shift of zero always returns zero. For nonzero inputs an
 unrepresentable left shift fails explicitly rather than returning a wrapped
 answer. Computation still requires sufficient host memory.
+
+## Recursive loops with array captures
+
+[Captures.lean](Zempic/Captures.lean) describes uses of a variable in Lean's
+pure LCNF. The rules cover callee and argument positions, projections,
+continuations, nested functions, branches, local join points, jumps and
+returns. `Uses.live` proves that the production `fvCode` traversal includes
+each witnessed variable, assuming the supplied outer join summaries cover
+the jumps marked by the witness. The local join rules propagate uses through
+the join body and actual jumps. `capture_blocks_update` and
+`later_blocks_update` rule out destructive updates for witnessed captures
+and later uses that need no assumptions about outer jumps. These are
+one-way safety results. They do not show that every runtime reference has
+a syntactic witness.
+
+[Execution.lean](Zempic/Execution.lean) models the logical contents of a
+buffer and the four undo records used by `Zempic.Arr.rerootN`. A successful
+path of writes, pushes, pops and swaps creates an inverse path. Following
+it restores the original elements and the original records. Invalid records
+are rejected. This describes internal records, distinct from the public
+array operations that can ignore out-of-bounds requests.
+
+The source loop closes over a fixed immutable array. The target stores
+the current array and a path back to the snapshot. Each recursive step
+reads the snapshot, restores the current version and performs at most one
+edit. `captured_loop` proves equal results for every initial array, state,
+pure step function and fuel bound. It includes early returns, invalid
+edits and timeouts. Both machines use the same step function. The proof
+covers this recursion scheme and one captured version, leaving general
+higher-order calls, arbitrary recursive groups and code generation open.
+
+[The integration test](tests/captured.py) exports both sides of the theorem
+and compares their checksums against a tuple-and-list model. A separate
+[Haskell driver](tests/CapturedRuntime.hs) executes the same edit schedule
+using the runtime and checks all elements of both versions after every
+step. CI covers 42 inputs, including zero iterations and 512 edits.
+The runtime's physical representation, allocation, copying thresholds,
+unsafe casts, and GHC evaluation still rely on testing and review.

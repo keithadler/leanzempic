@@ -2,6 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
+* Check that the compiler finds witnessed lexical uses through nested
+  functions, local jumps and branches. Prove that the update guard rejects
+  captured or still-live variables under the documented assumptions.
+* Prove reversal of array undo paths and simulate recursive loops with a
+  captured array. Check both versions and the Haskell buffers in CI.
+
 * Fix silent wrapping of large Nat shift counts in the exact runtime. Oversized
   nonzero left shifts now report a host capacity error.
 * Prove translation of the closed five-operation Nat fragment and the right
