@@ -583,8 +583,8 @@ newest binding. Target variables name slots from the oldest binding.
   checks one unconditional recursive cycle at every depth.
 * `no_stuck` rules out invalid application, unbound slots and inspecting
   functions as numbers for typed closed terms with well-typed globals.
-  It assumes the typing derivations. The normal export command does not
-  produce those derivations.
+  It assumes the typing derivations. The production decoder supplies a derivation for each
+  accepted body. Global and input types remain hypotheses.
 
 [HigherOrderPrint.lean](Zempic/HigherOrderPrint.lean) checks the surface
 syntax of the core printer. It shares the production `closureLet` and
@@ -595,8 +595,8 @@ type tags are correct.
 [The regression](tests/higher_order.py) compares nine probes on 129 inputs
 with a Python oracle. It executes the two interpreters, compiles the printed
 core with GHC, and runs independently written Lean functions through native
-Lean and ordinary automatic and exact exports. The generated workers must
-contain nested `zap` calls.
+Lean and ordinary automatic and exact exports. With the typed path disabled the generated
+workers must exercise nested `zap` calls.
 
 The theorem is about the core translation. It does not establish a mapping
 from arbitrary Lean LCNF to this core or prove that the Haskell text parses
@@ -604,3 +604,34 @@ and executes as modeled. GHC evaluation, the representation assumptions in
 `zo`, `zu` and `zap`, and mutable runtime storage still rely on review and
 testing. In particular, a typed call in the model does not prove the safety
 of an arbitrary use of Haskell's `unsafeCoerce`.
+
+## Production typed core
+
+[`#zempic`](Zempic/Emit.lean) tries the [decoder](Zempic/Bridge.lean)
+on monomorphic declarations returning Nat that start with a local call
+or a recognized zero test. It accepts Nat parameters and curried callbacks
+from Nats to Nat, literal bindings, local applications, unary Nat globals
+and the compiler's zero/predecessor branches. Unrecognized instructions,
+failed type checks and exhaustion of the 128-level decoding budget return
+control to the ordinary emitter. This budget limits syntax depth only.
+
+A successful plan contains a typing derivation for the decoded expression.
+Its `code` field runs the same slot translation used in the simulation proof.
+The renderer turns immediate lambda applications into strict lets. It uses
+ordinary Haskell application and converts boxed callbacks at entry with
+`zu`. The mutual recursion regression checks both workers for casts.
+
+[WordBridge](Zempic/WordBridge.lean) models Nat as UInt64 and closures as
+code with a saved environment. `unpack_env` proves successful packing
+preserves every slot, including nested captures. `word_correct` relates
+each completed word evaluation to the exact evaluator. `auto_correct`
+includes retry on oversized inputs or literals. `plan_correct` combines
+this with the translation theorem. For well-typed linked definitions and
+matching inputs, at every fuel bound the decoded term and automatic model
+return the same natural number or both time out.
+
+The proof starts at the decoded expression and ends at the target model.
+The LCNF recognizer, name resolution, rendering, GHC's boxed function ABI,
+exception handling and mutable storage remain trusted. The regression also
+runs decoded compiler bodies on 258 inputs across the mutual pair and tests
+callback arithmetic across the word boundary in GHC with both emitters.

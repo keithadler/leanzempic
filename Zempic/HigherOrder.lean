@@ -201,6 +201,7 @@ theorem unguarded (g : Nat → Term) (i : Nat)
 inductive Ty where
   | nat
   | arrow (dom cod : Ty)
+  deriving DecidableEq
 
 abbrev Signature := Nat → Ty × Ty
 

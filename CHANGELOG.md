@@ -2,6 +2,10 @@
 
 ## 1.0.0 (unreleased)
 
+* Route supported Nat recursion and callback bodies through the typed
+  translation in both export modes. Prove that the word model preserves
+  captured values and agrees with exact evaluation including fallback.
+  Compare with the original emitter using `zempic.typedCore false`.
 * Prove that translating a higher-order core from lexical distances to
   numbered slots preserves results, including escaping closures and
   divergence. Test mutual recursion and curried calls through GHC.

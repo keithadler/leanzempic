@@ -1023,8 +1023,11 @@ buffers after each edit.
 
 [Higher-order core](SOUNDNESS.md#higher-order-core) covers mutual recursion,
 nested closures, returned functions and divergence in a separate language
-with strict application. The compiler and the core share the printers for
-boxed calls and local closures. CI also checks ordinary exports through GHC.
+with strict application. The [production exporter](SOUNDNESS.md#production-typed-core)
+uses this translation for a subset of Nat recursion and callback calls.
+Lean checks typing and the model of 64-bit execution with exact fallback.
+Use `set_option zempic.typedCore false in` before `#zempic` to compare the
+original emitter on the same function.
 
 **Open proof obligations** include the complete ownership analysis, equivalence
 of the Haskell runtime to the Lean models, and semantics preservation through

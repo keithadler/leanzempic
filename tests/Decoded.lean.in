@@ -1,0 +1,19 @@
+-- Appended after ClosureExport.lean to inspect the same declarations as #zempic.
+open Lean Compiler LCNF in
+run_meta do
+  let labels := [``evenHO,``oddHO]
+  let mut bodies := #[]
+  for name in labels do
+    let some d ← getDeclAt? name .mono | throwError "missing {name}"
+    let .code b := d.value | throwError "no body for {name}"
+    let #[p] := d.params | throwError "unexpected parameters for {name}"
+    let some plan := Zempic.HigherOrder.Bridge.plan labels [(p.fvarId,.nat)] b
+      | throwError "decoder rejected {name}"
+    bodies := bodies.push plan.term
+  let g := fun i : Nat => bodies[i]?.getD (.num 0)
+  for n in [:129] do
+    for i in [:2] do
+      let .ok (.num v) := Zempic.HigherOrder.Bridge.autoRun (Zempic.HigherOrder.link g)
+          (10*n+50) [.num n] (Zempic.HigherOrder.compile 1 (g i))
+        | throwError "decoded call failed at {n}"
+      unless v == (if n%2 == i then 1 else 0) do throwError "decoded result mismatch at {n}"

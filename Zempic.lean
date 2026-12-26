@@ -9,6 +9,7 @@ import Zempic.Execution
 import Zempic.Emit
 import Zempic.Translation
 import Zempic.HigherOrderPrint
+import Zempic.WordBridge
 import Zempic.Fuse
 import Zempic.AutoFuse
 import Zempic.Command

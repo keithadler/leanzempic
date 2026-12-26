@@ -10,6 +10,7 @@ nothing is left lazy by accident.
 import Lean
 import Zempic.Names
 import Zempic.Own
+import Zempic.Bridge
 
 open Lean Compiler LCNF
 
@@ -2169,6 +2170,51 @@ private def smallFold? (d : Decl .pure) (body : Code .pure) (ps : Array String)
     s!"    go ({ctorName cons} key rest) = case {fnName getEntry} {ps[0]!} key of \{\n" ++
     s!"      {ctorName record} {" ".intercalate pats.toList} ->\n        {expr}; _ -> {bad} }"
 
+register_option zempic.typedCore : Bool := {
+  defValue := true
+  descr := "lower supported natural-number calls through the typed core"
+}
+
+/-- Try the typed core before ordinary code generation. Only enter for
+callback applications and canonical Nat recursion. Resolve globals before
+publishing dependencies, so a rejected plan leaves the queue untouched. -/
+private def coreBody? (d : Decl .pure) (body : Code .pure)
+    (ps : Array String) (ptys : List String) (ret : String) : EmitM (Option String) := do
+  unless zempic.typedCore.get (← getOptions) do return none
+  let .let first k := body | return none
+  match first.value with
+  | .fvar .. => pure ()
+  | .lit (.nat 0) =>
+    unless (HigherOrder.Bridge.splitNat first.fvarId k).isSome do return none
+  | _ => return none
+  unless ret == "ZNat" do return none
+  let mut xs : HigherOrder.Bridge.Locals := []
+  let mut bindings := ""
+  for p in d.params, arg in ps, actual in ptys, i in [:d.params.size] do
+    let some t := HigherOrder.Bridge.paramTy p.type | return none
+    let value ← match t with
+      | .nat =>
+        unless actual == "ZNat" do return none
+        pure arg
+      | .arrow .. =>
+        unless actual == "Any" do return none
+        pure s!"(zu {arg} :: {HigherOrder.Bridge.hsTy t})"
+    xs := (p.fvarId,t)::xs
+    bindings := bindings ++ s!"let \{ slot{i} = {value} } in "
+  let labels := (Own.consts body {}).toList.filter (fun n => n != `Nat.decEq && n != `Nat.sub)
+  let some plan := HigherOrder.Bridge.plan labels xs body | return none
+  for n in labels do
+    if (primitive? n).isSome then return none
+    let some callee ← monoDecl? n | return none
+    let .code _ := callee.value | return none
+    let #[p] := callee.params | return none
+    unless p.type.isConstOf `Nat && declRetBasic callee == "ZNat" do return none
+  let fast := (← get).fast
+  let some expr := HigherOrder.Bridge.render (fun n => (natLiteral fast n).1)
+      (labels.map fnName) xs.length plan.code | return none
+  for n in labels do request n
+  return some ("{- typed core -} " ++ bindings ++ expr)
+
 /-- Print one declaration as a typed Haskell function. -/
 def hsDecl (d : Decl .pure) : EmitM String := do
   let .code body := d.value | return ""
@@ -2178,6 +2224,9 @@ def hsDecl (d : Decl .pure) : EmitM String := do
   let ret ← declRetM d
   let ptys ← d.params.toList.mapM (hsTyM ·.type)
   let sig := " -> ".intercalate (ptys ++ [ret])
+  if let some expr ← coreBody? d body ps ptys ret then
+    let args := " ".intercalate (bangWords ptys ps).toList
+    return s!"{n} :: {sig}\n{n} {args} =\n  {expr}\n"
   let text ← hsCode body 1 ret
   -- A `ZNat`/`Word` parameter is always an evaluated value (every `let` is strict). The bang tells GHC to
   -- pass it unboxed even when the function returns it as it is (a loop whose accumulator is the result).

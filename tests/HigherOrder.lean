@@ -1,3 +1,4 @@
+import Zempic.WordBridge
 import Zempic.HigherOrderPrint
 
 open Zempic.HigherOrder
@@ -23,6 +24,15 @@ def probes : List Term :=
 
 def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected output directory")
+  let big := 2^64
+  let saved : List (Value Code) := [.closure (.slot 0) [.num big]]
+  let call := Code.zap (.slot 0) (.lit 0)
+  unless (Bridge.packEnv saved).isNone && (Bridge.wordRun (link defs) 4 [] (.lit big)).isNone do
+    throw (IO.userError "overflow missed")
+  for (env, code) in [(saved, call), ([], Code.lit big)] do
+    let .ok (.num v) := Bridge.autoRun (link defs) 4 env code
+      | throw (IO.userError "exact fallback failed")
+    unless v == big do throw (IO.userError "fallback truncated")
   let mut hs := "{-# LANGUAGE BangPatterns #-}\nmodule Slots (values) where\nimport Zempic.Runtime\nimport Zempic.Nat.Exact\n"
   for i in [:4] do
     hs := hs ++ s!"g{i} :: Any -> Any\ng{i} v0 = {printCode 1 (link defs i)}\n"
@@ -37,6 +47,8 @@ def main (args : List String) : IO Unit := do
       let .ok (.num x) := eval defs fuel [.num n] e | throw (IO.userError "source failed")
       let .ok (.num y) := run (link defs) fuel [.num n] (compile 1 e)
         | throw (IO.userError "target failed")
-      unless x == y do throw (IO.userError "interpreter mismatch")
+      let .ok (.num w) := Bridge.autoRun (link defs) fuel [.num n] (compile 1 e)
+        | throw (IO.userError "word target failed")
+      unless x == y && y == w do throw (IO.userError "interpreter mismatch")
       row := row.push (toString x)
     IO.println (" ".intercalate row.toList)

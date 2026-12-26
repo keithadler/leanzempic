@@ -14,6 +14,7 @@ end
 @[noinline] def callHO (f : Nat → Nat → Nat) (a b : Nat) := f a b
 
 def probeHO (n i : Nat) : Nat :=
+  if i == 9 then twiceHO (fun x => x + 1) n else
   let xs := [evenHO n, oddHO n, keepHO n 100, twiceHO evenHO n,
    twiceHO (keepHO n) 99, callHO (fun _ _ => n) 3 5,
    callHO (fun x _ => x) 3 5, callHO (fun _ y => y) 3 5,

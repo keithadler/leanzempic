@@ -16,7 +16,10 @@ run_cmd do
     ``Zempic.HigherOrder.simulation, ``Zempic.HigherOrder.no_stuck,
     ``Zempic.HigherOrder.divergence_iff, ``Zempic.HigherOrder.returns_iff,
     ``Zempic.HigherOrder.unguarded, ``Zempic.HigherOrder.printed,
-    ``Zempic.HigherOrder.zap_spine]
+    ``Zempic.HigherOrder.zap_spine,
+    ``Zempic.HigherOrder.Bridge.accepted,
+    ``Zempic.HigherOrder.Bridge.word_correct, ``Zempic.HigherOrder.Bridge.unpack_env,
+    ``Zempic.HigherOrder.Bridge.auto_correct, ``Zempic.HigherOrder.Bridge.plan_correct]
   for target in targets do
     for ax in ← collectAxioms target do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

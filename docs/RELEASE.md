@@ -29,7 +29,7 @@ the artifacts for that SHA. Timing fluctuations alone do not fail CI.
 | External code | Seven upstream fixtures match. Both Std map implementations agree with the independent dictionary model. Inspect the five-round samples from both hosts. |
 | Translation | The kernel accepts the slice, arithmetic translation and shift theorems. GHC evaluates nine printed expressions. Native Lean and both generated paths match the byte and 256-case Nat oracles. |
 | Captured arrays | Lean verifies capture guards and undo paths. Both loop implementations match Python in Lean, auto and exact mode. Boxed and Word runtime buffers preserve every tested snapshot. |
-| Higher-order functions | Both core interpreters, native Lean, compiled core and both normal export modes agree on all 1,161 observations. Check that the exported workers exercise nested boxed calls. |
+| Higher-order functions | Run 1,161 observations through the source, exact and word models, native Lean, printed core and both export modes with the typed path enabled and disabled. Check decoded recursion, callback overflow and legacy nested boxed calls. |
 
 ## Downstream review
 
