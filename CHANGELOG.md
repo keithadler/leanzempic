@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased)
 
+* Check seven optimized GHC Core runtime laws and reject reversed boxed
+  arguments. Bundle the starter and downstream checks in `tests/reproduce.py`.
+
 * Route supported Nat recursion and callback bodies through the typed
   translation in both export modes. Prove that the word model preserves
   captured values and agrees with exact evaluation including fallback.

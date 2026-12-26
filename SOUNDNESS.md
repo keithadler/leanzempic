@@ -635,3 +635,20 @@ The LCNF recognizer, name resolution, rendering, GHC's boxed function ABI,
 exception handling and mutable storage remain trusted. The regression also
 runs decoded compiler bodies on 258 inputs across the mutual pair and tests
 callback arithmetic across the word boundary in GHC with both emitters.
+
+## Runtime boxing checks
+
+[The ABI check](tests/runtime_abi.py) compiles polymorphic expressions
+against the actual runtime at GHC 9.14.1 `-O2` with Core Lint. A test-only
+[plugin](tests/abi/CheckABI.hs) inspects the final optimization pass.
+After following local aliases, the right-hand sides must be exactly
+identity, application of the supplied function to the supplied arguments
+in order, or projection of the second operand for both marker helpers.
+Extra casts, cases and calls fail the check. A deliberately reversed
+two-argument call must typecheck and fail this specific check.
+
+These are compiler checks of seven [compositions](tests/abi/Laws.hs) where
+producer and consumer are visible together. They rely on GHC's optimizer
+and Core representation. They do not prove that an arbitrary stored
+`Any` is unpacked at its original type or that an aliased mutable buffer
+has a unique writer.

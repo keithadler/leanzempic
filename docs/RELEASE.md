@@ -30,25 +30,27 @@ the artifacts for that SHA. Timing fluctuations alone do not fail CI.
 | Translation | The kernel accepts the slice, arithmetic translation and shift theorems. GHC evaluates nine printed expressions. Native Lean and both generated paths match the byte and 256-case Nat oracles. |
 | Captured arrays | Lean verifies capture guards and undo paths. Both loop implementations match Python in Lean, auto and exact mode. Boxed and Word runtime buffers preserve every tested snapshot. |
 | Higher-order functions | Run 1,161 observations through the source, exact and word models, native Lean, printed core and both export modes with the typed path enabled and disabled. Check decoded recursion, callback overflow and legacy nested boxed calls. |
+| Runtime representation | Check seven optimized Core laws and reject a type-correct swap of boxed arguments. |
 
 ## Downstream review
 
-The [previous baseline](https://github.com/keithadler/leanzempic/actions/runs/51818379248)
-qualified commit `43b35d2` under the earlier automated checks. Its clean
-checkout passed the starter on macOS arm64. The new local integration
-passed 132 cases on Lean 4.36.0 and GHC 9.14.1. Independent user feedback
-is pending. Neither a CI run nor using third-party code supplies that feedback.
+The [previous qualification](https://github.com/keithadler/leanzempic/actions/runs/51883088678)
+passed all 19 jobs at `4309409`. The new candidate adds optimized Core checks.
+Independent user feedback remains pending.
 
-From a fresh checkout of the candidate, run these commands with Git, Python 3,
-elan and GHC available.
+On a separate machine with Git, Python 3, elan and GHC 9.14.1, check out
+the exact candidate SHA in a fresh clone. Run the following from its root.
 
 ```sh
-set -e
-tools/zempic doctor
-python3 tests/consumer.py
-git clone --depth 1 --branch v4.36.0 https://github.com/leanprover-community/batteries.git build/batteries
-python3 tests/adoption.py build/batteries build/adoption.json
+python3 -B tests/reproduce.py
 ```
+
+This runs the doctor, starter, runtime laws and Batteries project. It
+downloads Batteries unless you supply a clean pinned checkout as the
+first argument. It writes `build/reproduction-<SHA>.json` locally after
+all checks pass. No report is transmitted. Review the JSON before sharing.
+Include any installation workarounds, failures and usability feedback.
+If the command fails, record the SHA, platform and first error instead.
 
 The driver verifies the dependency revision and creates a separate Lake
 project in a path containing spaces. It inserts zero to 1,024 items into
@@ -62,7 +64,7 @@ dc4b28fd51f102fb86b93151a1ea10af4c90a5a3f3e84bce17311864518e96bf
 ```
 
 Record the downstream reviewer's report with the exact commit, clean tree,
-`adoption.json`, starter outcome, any setup workarounds and unresolved issues.
+reproduction JSON, starter outcome, any setup workarounds and unresolved issues.
 The automated workflow archives its own copy for each platform.
 
 ## Upgrade from the preview
@@ -92,6 +94,7 @@ python3 tests/translation.py
 python3 tests/nat_translation.py
 python3 tests/captured.py
 python3 tests/higher_order.py
+python3 tests/runtime_abi.py
 python3 bench/realworld/compare.py --rounds 5
 python3 bench/realworld/compare.py --stdlib --rounds 5
 GARDEN_OPT=-O2 GARDEN_FUSE=1 GARDEN_SET=all sh tests/run.sh
